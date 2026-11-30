@@ -1,0 +1,11 @@
+{
+  "mode": "verified_unsigned_bundle_delta_v1",
+  "output": "releases/Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.81.apk",
+  "sha256": "01a7e2d77ce23685c83dc14f4c1f4ef9d9e34e3a358da2293bd0cb15cb1274de",
+  "unsignedBundleUrl": "https://sdmntprwestus3.oaiusercontent.com/files/00000000-ae4c-81fd-ab75-342654f49529/raw?se=2026-11-30T07%3A30%3A54Z&sp=r&sv=2026-06-06&sr=b&scid=5a928af6-1bf7-511d-a198-e9ecf4199fe8&skoid=1a0ef048-201c-43e0-8950-52d58956a71a&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-11-29T23%3A09%3A39Z&ske=2026-11-30T23%3A09%3A39Z&sks=b&skv=2026-06-06&sig=8GQcz289iFzeZxhEs4QPtWL8OKqsYDGSW2wVgb/aVP0%3D",
+  "unsignedBundleSha256": "dc07e3aca150db3fa105ecf09af34941c769e88ce8744d0425ed9f4b2c19ae34",
+  "unsignedApkSha256": "c1f926caa6c7c46ef463c80732836d85dae767f8b6978f59c6065f6b6cb05cb0",
+  "patchSha256": "5ca0da7b928445304332f4f7160bb129c7813cfed5de6e5dfe20be685f8ecd63",
+  "sourceSha": "7bacc9c313effd62d159e128668491d9f7839074",
+  "signerSha256": "48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4"
+}
