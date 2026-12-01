@@ -1,0 +1,87 @@
+name: Promote existing signed v3.0.87 to stable updater
+on:
+  push:
+    branches: [prerelease/v387-rc1-20261130]
+    paths: [.github/workflows/promote-v387-existing-once.yml]
+permissions:
+  contents: write
+  statuses: write
+concurrency:
+  group: yellow-hat-v387-stable-promotion
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: >-
+      github.repository == 'ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases' &&
+      github.event.head_commit.message == 'Promote exact owner-authorized v3.0.87 signed prerelease to stable updater' &&
+      github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APK: Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.87.apk
+      SIGNED_SHA: 4d09ae12b82d294284dc47351d824f6a472102d08e6fe2b3ff0ad63b35430d64
+      SOURCE_SHA: 1ffb130ca225047082c78bfce155c9715bbd63f6
+      OLD_BLOB: e55f6498851f66cc3bcb75f11406594a3c593a5f
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Record exact promotion run
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context=exact-v387-stable-promotion -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+      - name: Verify existing signed assets then publish identical stable APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .sha | grep -Fx "$OLD_BLOB"
+          mkdir -p /tmp/yh-rc /tmp/yh-stable /tmp/yh-rollback
+          gh release view v3.0.87-rc.1 --repo "$GITHUB_REPOSITORY" --json isPrerelease,isDraft,assets,body > /tmp/yh-rc.json
+          jq -e --arg apk "$APK" '.isPrerelease and (.isDraft|not) and ([.assets[].name]|index($apk)!=null)' /tmp/yh-rc.json >/dev/null
+          jq -r .body /tmp/yh-rc.json | grep -F "$SOURCE_SHA"
+          jq -r .body /tmp/yh-rc.json | grep -F "$SIGNED_SHA"
+          gh release download v3.0.87-rc.1 --repo "$GITHUB_REPOSITORY" --pattern "$APK" --dir /tmp/yh-rc
+          echo "$SIGNED_SHA  /tmp/yh-rc/$APK" | sha256sum -c -
+          unzip -tq "/tmp/yh-rc/$APK"
+          gh release download v3.0.84 --repo "$GITHUB_REPOSITORY" --pattern Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.84.apk --dir /tmp/yh-rollback
+          echo '26fe3e860bcd2b8a60c6e7b97938857b740854a08d36a4d5ebf8c618a799901d  /tmp/yh-rollback/Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.84.apk' | sha256sum -c -
+          if ! gh release view v3.0.87 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            target="$(git rev-parse 'refs/tags/v3.0.87-rc.1^{commit}')"
+            jq -r .body /tmp/yh-rc.json > /tmp/yh-stable-notes.md
+            printf '\n\nOwner-authorized promotion of the identical signed prerelease APK to the normal updater. No rebuild or re-signing. Existing test limitations remain; physical two-phone acceptance pending. Previous stable rollback v3.0.84 retained.\n' >> /tmp/yh-stable-notes.md
+            gh release create v3.0.87 "/tmp/yh-rc/$APK" --repo "$GITHUB_REPOSITORY" --target "$target" --latest=false --title 'Yellow Hat Resale v3.0.87 — Integrated sync health' --notes-file /tmp/yh-stable-notes.md
+          fi
+          gh release view v3.0.87 --repo "$GITHUB_REPOSITORY" --json isPrerelease,isDraft,assets | jq -e --arg apk "$APK" '(.isPrerelease|not) and (.isDraft|not) and ([.assets[].name]|index($apk)!=null)' >/dev/null
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v3.0.87/$APK"
+          curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 --max-time 90 "$url" -o "/tmp/yh-stable/$APK"
+          echo "$SIGNED_SHA  /tmp/yh-stable/$APK" | sha256sum -c -
+          cmp "/tmp/yh-rc/$APK" "/tmp/yh-stable/$APK"
+          gh release edit v3.0.87 --repo "$GITHUB_REPOSITORY" --latest
+          jq -n --arg url "$url" --arg hash "$SIGNED_SHA" --arg src "$SOURCE_SHA" --arg now "$(date -u +%FT%TZ)" '{product:"Yellow Hat Resale Inventory and Taxes",version:"3.0.87",versionCode:189,apkUrl:$url,sha256:$hash,sourceSha:$src,publishedAt:$now}' > /tmp/yh-version.json
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/version.json" -f message='Publish exact signed v3.0.87 APK to stable updater' -f branch=main -f sha="$OLD_BLOB" -f content="$(base64 -w0 /tmp/yh-version.json)" > /tmp/yh-feed-commit.json
+          gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .content | base64 --decode > /tmp/yh-live.json
+          cmp /tmp/yh-version.json /tmp/yh-live.json
+          for i in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --location --max-time 15 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/version.json?promotion=$GITHUB_RUN_ID-$i" -o /tmp/yh-public.json && cmp /tmp/yh-version.json /tmp/yh-public.json; then
+              echo 'PASS: public stable feed and identical signed APK; v3.0.84 rollback verified and retained'
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
+      - name: Remove one-time promotion workflow
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/promote-v387-existing-once.yml
+          git commit -m 'Remove completed one-time v3.0.87 stable promotion'
+          git push origin "HEAD:prerelease/v387-rc1-20261130"
+      - name: Record exact promotion result
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          state=failure
+          if [ "$JOB_STATUS" = success ]; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=exact-v387-stable-promotion -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
