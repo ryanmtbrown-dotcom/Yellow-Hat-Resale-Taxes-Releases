@@ -13,7 +13,7 @@ jobs:
   promote:
     if: >-
       github.repository == 'ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases' &&
-      github.event.head_commit.message == 'Promote exact owner-authorized v3.0.87 signed prerelease to stable updater' &&
+      github.event.head_commit.message == 'Promote existing v3.0.87 release in place after tag restriction' &&
       github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -45,18 +45,14 @@ jobs:
           unzip -tq "/tmp/yh-rc/$APK"
           gh release download v3.0.84 --repo "$GITHUB_REPOSITORY" --pattern Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.84.apk --dir /tmp/yh-rollback
           echo '26fe3e860bcd2b8a60c6e7b97938857b740854a08d36a4d5ebf8c618a799901d  /tmp/yh-rollback/Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.84.apk' | sha256sum -c -
-          if ! gh release view v3.0.87 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            target="$(git rev-parse 'refs/tags/v3.0.87-rc.1^{commit}')"
-            jq -r .body /tmp/yh-rc.json > /tmp/yh-stable-notes.md
-            printf '\n\nOwner-authorized promotion of the identical signed prerelease APK to the normal updater. No rebuild or re-signing. Existing test limitations remain; physical two-phone acceptance pending. Previous stable rollback v3.0.84 retained.\n' >> /tmp/yh-stable-notes.md
-            gh release create v3.0.87 "/tmp/yh-rc/$APK" --repo "$GITHUB_REPOSITORY" --target "$target" --latest=false --title 'Yellow Hat Resale v3.0.87 — Integrated sync health' --notes-file /tmp/yh-stable-notes.md
-          fi
-          gh release view v3.0.87 --repo "$GITHUB_REPOSITORY" --json isPrerelease,isDraft,assets | jq -e --arg apk "$APK" '(.isPrerelease|not) and (.isDraft|not) and ([.assets[].name]|index($apk)!=null)' >/dev/null
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v3.0.87/$APK"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v3.0.87-rc.1/$APK"
           curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 --max-time 90 "$url" -o "/tmp/yh-stable/$APK"
           echo "$SIGNED_SHA  /tmp/yh-stable/$APK" | sha256sum -c -
           cmp "/tmp/yh-rc/$APK" "/tmp/yh-stable/$APK"
-          gh release edit v3.0.87 --repo "$GITHUB_REPOSITORY" --latest
+          jq -r .body /tmp/yh-rc.json > /tmp/yh-stable-notes.md
+          printf '\n\nOwner-authorized stable promotion of this identical signed APK. Original prerelease tag and APK bytes retained. Previous stable rollback v3.0.84 retained. No rebuild or re-signing. Existing test limitations remain.\n' >> /tmp/yh-stable-notes.md
+          gh release edit v3.0.87-rc.1 --repo "$GITHUB_REPOSITORY" --prerelease=false --latest --title 'Yellow Hat Resale v3.0.87 — Integrated sync health' --notes-file /tmp/yh-stable-notes.md
+          gh release view v3.0.87-rc.1 --repo "$GITHUB_REPOSITORY" --json isPrerelease,isDraft,assets | jq -e --arg apk "$APK" '(.isPrerelease|not) and (.isDraft|not) and ([.assets[].name]|index($apk)!=null)' >/dev/null
           jq -n --arg url "$url" --arg hash "$SIGNED_SHA" --arg src "$SOURCE_SHA" --arg now "$(date -u +%FT%TZ)" '{product:"Yellow Hat Resale Inventory and Taxes",version:"3.0.87",versionCode:189,apkUrl:$url,sha256:$hash,sourceSha:$src,publishedAt:$now}' > /tmp/yh-version.json
           gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/version.json" -f message='Publish exact signed v3.0.87 APK to stable updater' -f branch=main -f sha="$OLD_BLOB" -f content="$(base64 -w0 /tmp/yh-version.json)" > /tmp/yh-feed-commit.json
           gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .content | base64 --decode > /tmp/yh-live.json
