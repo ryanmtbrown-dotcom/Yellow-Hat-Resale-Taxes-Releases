@@ -1,0 +1,97 @@
+name: Publish owner-authorized v3.0.94 only
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-v394-once.yml]
+concurrency:
+  group: yellow-hat-staged-apk-publication
+  cancel-in-progress: false
+permissions:
+  contents: write
+  statuses: write
+jobs:
+  publish:
+    if: >-
+      github.repository == 'ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases' &&
+      github.event.head_commit.message == 'Publish owner-authorized verified v3.0.94 signed APK' &&
+      github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v3.0.94
+      APK: Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.94.apk
+      SIGNED_SHA: 1996e96d96923147c439327d72eb0645425664807b4971b46960107ffe6aeaa7
+      SOURCE_SHA: a4cbfbb4c6c287f292b83dcd26e5359c97196ca9
+      OLD_BLOB: b1a4f3d7eaff275add263a566fc3021a7dd15cca
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Record exact publication run
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context=exact-v394-publication -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+      - name: Verify current rollback and reconstruct exact signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .sha | grep -Fx "$OLD_BLOB"
+          jq -e '.version=="3.0.92" and .versionCode==194 and .sha256=="6b5923b3d7112858c6d3489dc5ee835d4ce29510b62028155f89bf8f86542772"' version.json >/dev/null
+          mkdir -p /tmp/yh-rollback /tmp/yh-new /tmp/yh-readback
+          gh release download v3.0.92 --repo "$GITHUB_REPOSITORY" --pattern Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.92.apk --dir /tmp/yh-rollback
+          echo '6b5923b3d7112858c6d3489dc5ee835d4ce29510b62028155f89bf8f86542772  /tmp/yh-rollback/Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.92.apk' | sha256sum -c -
+          jq -e --arg h "$SIGNED_SHA" --arg apk "$APK" '.mode=="full_base64" and .sha256==$h and .output==("releases/"+$apk) and .bytes==16495566 and .chunks==21' staging/release.json >/dev/null
+          jq -e --arg h "$SIGNED_SHA" --arg src "$SOURCE_SHA" '.version=="3.0.94" and .versionCode==196 and .sha256==$h and .sourceSha==$src' staging/version.json >/dev/null
+          test "$(find staging/chunks -maxdepth 1 -type f -name '*.b64' | wc -l)" -eq 21
+          test "$(wc -c staging/chunks/*.b64 | tail -1 | awk '{print $1}')" -eq 21994088
+          cat staging/chunks/apk-*.b64 | base64 --decode > "/tmp/yh-new/$APK"
+          test "$(wc -c < "/tmp/yh-new/$APK")" -eq 16495566
+          echo "$SIGNED_SHA  /tmp/yh-new/$APK" | sha256sum -c -
+          unzip -tq "/tmp/yh-new/$APK"
+          echo 'PASS rollback and exact signed APK reconstruction'
+      - name: Publish stable signed release and verify public bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "/tmp/yh-new/$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Yellow Hat Resale v3.0.94 — Required CBJ filing authority evidence' --notes "Verified original-key signed APK. SHA-256: $SIGNED_SHA. Source: $SOURCE_SHA. Android code 196. CBJ supporting documents require the original unredacted reporting correspondence and both registration proof pages. Import the original PDF or ZIP privately once if missing. Previous stable v3.0.92 retained. No production data or Worker changes."
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease,isDraft,assets | jq -e --arg apk "$APK" '(.isPrerelease|not) and (.isDraft|not) and ([.assets[].name]|index($apk)!=null)' >/dev/null
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$APK" --dir /tmp/yh-readback
+          echo "$SIGNED_SHA  /tmp/yh-readback/$APK" | sha256sum -c -
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$APK"
+          curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 --max-time 90 "$url" -o /tmp/yh-public.apk
+          echo "$SIGNED_SHA  /tmp/yh-public.apk" | sha256sum -c -
+          cmp "/tmp/yh-new/$APK" /tmp/yh-public.apk
+          jq -n --arg url "$url" --arg hash "$SIGNED_SHA" --arg src "$SOURCE_SHA" --arg now "$(date -u +%FT%TZ)" '{product:"Yellow Hat Resale Inventory and Taxes",version:"3.0.94",versionCode:196,apkUrl:$url,sha256:$hash,sourceSha:$src,publishedAt:$now}' > /tmp/yh-version.json
+      - name: Advance verified production updater and remove one-time staging
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .sha | grep -Fx "$OLD_BLOB"
+          cp /tmp/yh-version.json version.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add version.json
+          git rm -r staging
+          git rm .github/workflows/publish-v394-once.yml
+          git commit -m 'Publish verified v3.0.94 Android release asset and feed'
+          git push origin HEAD:main
+          gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .content | base64 --decode > /tmp/yh-live.json
+          cmp /tmp/yh-version.json /tmp/yh-live.json
+          for i in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --location --max-time 15 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/version.json?publication=$GITHUB_RUN_ID-$i" -o /tmp/yh-public.json && cmp /tmp/yh-version.json /tmp/yh-public.json; then
+              echo 'PASS: public updater v3.0.94, exact signed APK, verified v3.0.92 rollback retained'
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
+      - name: Record exact publication result
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          state=failure
+          if [ "$JOB_STATUS" = success ]; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=exact-v394-publication -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
