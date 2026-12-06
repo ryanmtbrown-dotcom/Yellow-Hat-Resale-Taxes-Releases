@@ -1,8 +1,0 @@
-{
-  "mode": "apk_reconstruct_v1",
-  "base": "releases/Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.103.apk",
-  "baseSha256": "3bfa438370e3c56985c104d430b2e6d4c346e3e2dc0bbc6845e3e8ff95addea6",
-  "output": "releases/Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.104.apk",
-  "sha256": "c7b6efa8ab383f0c5c6f938910320b173ac7081c1711986b89c1ff368c6cdbd5",
-  "patchSha256": "51383ed313bc98ec5b957041cbe049a4b616dc42f413e12128b774b5037617ff"
-}
