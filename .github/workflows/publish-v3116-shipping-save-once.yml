@@ -1,0 +1,232 @@
+name: Publish verified Yellow Hat v3.0.116 shipping-save APK
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-v3116-shipping-save-once.yml]
+concurrency:
+  group: yellow-hat-staged-apk-publication
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases' && github.actor != 'github-actions[bot]' && github.event.head_commit.message == 'Publish Yellow Hat v3.0.116 optional shipping-save APK'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Confirm owner-approved staged release
+        shell: bash
+        env:
+          CONFIRM_VERSION: '3.0.116'
+        run: |
+          set -euo pipefail
+          test "$(jq -er '.version' version.json)" = '3.0.115'
+          test "$(jq -er '.sha256' version.json)" = 'f2c4e14bcf19042f64135804eb9b559cc5f50cff559737430e1369646fc9d258'
+          test "$(jq -er '.versionCode' staging-v3116/version.json)" = 218
+          test "$(jq -er '.sourceSha' staging-v3116/version.json)" = '2346cd34c983b73d36e1fbe52dcbc84773c45a42'
+          test "$(jq -er '.sha256' staging-v3116/version.json)" = '0faef49177230389adc88b77d4feff5d90f9aab08be125e29439f4ff5d659e44'
+          test "$(jq -er '.mode' staging-v3116/release.json)" = 'apk_reconstruct_v1'
+          test "$(jq -er '.baseSha256' staging-v3116/release.json)" = 'f2c4e14bcf19042f64135804eb9b559cc5f50cff559737430e1369646fc9d258'
+          test "$(jq -er '.patchSha256' staging-v3116/release.json)" = '77dc5a9ac50aeff27249b7e094bf6cf611280cf6a1ceaa5cc1d98950fabc2722'
+          test -s staging-v3116/release.json
+          test -s staging-v3116/version.json
+          STAGED_VERSION="$(jq -er '.version' staging-v3116/version.json)"
+          test -n "$CONFIRM_VERSION"
+          test "$CONFIRM_VERSION" = "$STAGED_VERSION" || {
+            echo 'Manual confirmation differs from the staged APK version.' >&2
+            exit 1
+          }
+
+      - name: Assemble and verify signed APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          META="staging-v3116/release.json"
+          MODE="$(jq -r '.mode // "full_base64"' "$META")"
+          OUTPUT="$(jq -r '.output' "$META")"
+          EXPECTED_SHA="$(jq -r '.sha256' "$META")"
+          mkdir -p "$(dirname "$OUTPUT")"
+
+          if [ "$MODE" = "apk_reconstruct_v1" ]; then
+            BASE="$(jq -r '.base' "$META")"
+            BASE_SHA="$(jq -r '.baseSha256' "$META")"
+            PATCH_SHA="$(jq -r '.patchSha256' "$META")"
+            if [ ! -f "$BASE" ]; then
+              # Earlier releases now live as immutable GitHub Release assets, not git blobs.
+              BASE_NAME="$(basename "$BASE")"
+              if [[ ! "$BASE" =~ ^releases/Yellow_Hat_Resale_Inventory_and_Taxes_v([0-9]+\.[0-9]+\.[0-9]+)\.apk$ ]]; then
+                echo "Invalid release base path" >&2; exit 1
+              fi
+              BASE_TAG="v${BASH_REMATCH[1]}"
+              mkdir -p "$(dirname "$BASE")"
+              gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$BASE_NAME" --dir "$(dirname "$BASE")"
+            fi
+            echo "$BASE_SHA  $BASE" | sha256sum --check -
+            command -v zstd >/dev/null
+            cat staging-v3116/chunks/*.b64 | tr -d '\r\n' | base64 --decode > /tmp/release-patch.json.xz
+            echo "$PATCH_SHA  /tmp/release-patch.json.xz" | sha256sum --check -
+            xz -dc /tmp/release-patch.json.xz > /tmp/release-patch.json
+            python3 - "$BASE" "$OUTPUT" /tmp/release-patch.json <<'PY'
+          import base64
+          import hashlib
+          import json
+          import pathlib
+          import subprocess
+          import sys
+          import tempfile
+          import zipfile
+          import zlib
+
+          base_path = pathlib.Path(sys.argv[1])
+          output_path = pathlib.Path(sys.argv[2])
+          patch_path = pathlib.Path(sys.argv[3])
+
+          base = base_path.read_bytes()
+          patch = json.loads(patch_path.read_text())
+
+          if patch.get("format") != "yh-apk-reconstruct-v1":
+              raise SystemExit("Unsupported staged APK patch format.")
+          if hashlib.sha256(base).hexdigest() != patch["base_sha256"]:
+              raise SystemExit("Base APK SHA-256 mismatch.")
+
+          output = bytearray()
+          with zipfile.ZipFile(base_path) as base_zip:
+              for op in patch["ops"]:
+                  kind = op[0]
+                  if kind == "c":
+                      start, length = op[1], op[2]
+                      output.extend(base[start:start + length])
+                  elif kind == "l":
+                      output.extend(base64.b64decode(op[1]))
+                  elif kind == "z":
+                      name, encoded_patch, level = op[1], op[2], op[3]
+                      old_raw = base_zip.read(name)
+                      with tempfile.TemporaryDirectory() as tmp:
+                          tmp = pathlib.Path(tmp)
+                          old_file = tmp / "old.bin"
+                          patch_file = tmp / "delta.zst"
+                          new_file = tmp / "new.bin"
+                          old_file.write_bytes(old_raw)
+                          patch_file.write_bytes(base64.b64decode(encoded_patch))
+                          subprocess.run(
+                              [
+                                  "zstd",
+                                  "-d",
+                                  f"--patch-from={old_file}",
+                                  str(patch_file),
+                                  "-q",
+                                  "-f",
+                                  "-o",
+                                  str(new_file),
+                              ],
+                              check=True,
+                          )
+                          new_raw = new_file.read_bytes()
+                      compressor = zlib.compressobj(level, zlib.DEFLATED, -15)
+                      output.extend(compressor.compress(new_raw) + compressor.flush())
+                  else:
+                      raise SystemExit(f"Unknown staged APK patch operation: {kind}")
+
+          if len(output) != patch["output_size"]:
+              raise SystemExit("Reconstructed APK size mismatch.")
+          digest = hashlib.sha256(output).hexdigest()
+          if digest != patch["output_sha256"]:
+              raise SystemExit("Reconstructed APK SHA-256 mismatch.")
+          output_path.write_bytes(output)
+          PY
+          else
+            echo "Unsupported release staging mode: $MODE" >&2
+            exit 1
+          fi
+
+          echo "$EXPECTED_SHA  $OUTPUT" | sha256sum --check -
+
+      - name: Verify reconstructed APK with official Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUT="$(jq -er '.output' staging-v3116/release.json)"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$tools/apksigner" ] || [ ! -x "$tools/aapt" ] || [ ! -x "$tools/zipalign" ]; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -perm -111 | sort -V | tail -1)"
+            test -n "$sdkmanager"
+            yes | "$sdkmanager" --licenses >/dev/null || true
+            "$sdkmanager" 'build-tools;35.0.0'
+          fi
+          unzip -tq "$OUTPUT"
+          "$tools/aapt" dump badging "$OUTPUT" > "$RUNNER_TEMP/signed-badging.txt"
+          grep -Eq "package: name='com.yellowhatresale.taxes' versionCode='218' versionName='3.0.116'" "$RUNNER_TEMP/signed-badging.txt"
+          "$tools/apksigner" verify --verbose --print-certs "$OUTPUT" | tee "$RUNNER_TEMP/signed-signature.txt"
+          grep -Fq 'Signer #1 certificate SHA-256 digest: 48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4' "$RUNNER_TEMP/signed-signature.txt"
+          grep -Fxq 'Number of signers: 1' "$RUNNER_TEMP/signed-signature.txt"
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/signed-signature.txt"
+          grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' "$RUNNER_TEMP/signed-signature.txt"
+          "$tools/zipalign" -c -P 16 4 "$OUTPUT"
+          echo 'PASS official Android package, version, signature and alignment checks'
+
+      - name: Publish and read back immutable signed APK Release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -er '.version' staging-v3116/version.json)"
+          CODE="$(jq -er '.versionCode' staging-v3116/version.json)"
+          PREVIOUS_CODE="$(jq -er '.versionCode' version.json)"
+          OUTPUT="$(jq -er '.output' staging-v3116/release.json)"
+          EXPECTED_SHA="$(jq -er '.sha256' staging-v3116/release.json)"
+          [ "$CODE" -gt "$PREVIOUS_CODE" ]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          NAME="Yellow_Hat_Resale_Inventory_and_Taxes_v${VERSION}.apk"
+          TAG="v${VERSION}"
+          test "$OUTPUT" = "releases/$NAME"
+          test "$(jq -er '.sha256' staging-v3116/version.json)" = "$EXPECTED_SHA"
+          echo "$EXPECTED_SHA  $OUTPUT" | sha256sum --check -
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Existing release $TAG will only be accepted after exact asset SHA-256 readback."
+          else
+            gh release create "$TAG" "$OUTPUT" \
+              --title "Yellow Hat Resale v${VERSION}" \
+              --notes "Optional update: Edit Postage and Materials confirms the values saved on this phone, calls out pending sync, and refreshes Profit Breakdown. Shipment date and Shipped status stay unchanged. No expense is created. No data migration. The previous signed release is retained. APK SHA-256: ${EXPECTED_SHA}." \
+              --target "$GITHUB_SHA"
+          fi
+          VERIFY_DIR="$RUNNER_TEMP/yellow-hat-asset-verify"
+          mkdir -p "$VERIFY_DIR"
+          gh release download "$TAG" --pattern "$NAME" --dir "$VERIFY_DIR"
+          echo "$EXPECTED_SHA  $VERIFY_DIR/$NAME" | sha256sum --check -
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${NAME}"
+          jq --arg url "$URL" --arg publishedAt "$(date -u +'%Y-%m-%dT%H:%M:%S.000Z')" '.apkUrl = $url | .publishedAt = $publishedAt' staging-v3116/version.json > "$RUNNER_TEMP/yellow-hat-verified-version.json"
+
+      - name: Publish verified release feed and preserve rollback releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PREVIOUS_VERSION="$(jq -er '.version' version.json)"
+          NEW_VERSION="$(jq -er '.version' "$RUNNER_TEMP/yellow-hat-verified-version.json")"
+          [[ "$PREVIOUS_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$NEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$NEW_VERSION" != "$PREVIOUS_VERSION"
+          # Protect the previous signed GitHub Release asset while the new
+          # artifact is checked; do not rebuild or re-sign APKs in this job.
+          gh release view "v$PREVIOUS_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release view "v$NEW_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null
+          cp "$RUNNER_TEMP/yellow-hat-verified-version.json" version.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          git rm -r staging-v3116
+          git rm .github/workflows/publish-v3116-shipping-save-once.yml
+          git commit -m "Publish verified Android release asset and feed"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin HEAD:main
+
