@@ -1,0 +1,1 @@
+Signed Android build 241. Improved compatibility for existing expense and marketplace records. Shared filed figures remain read-only for authorized devices; no new tax writes are enabled. Previous release retained.
