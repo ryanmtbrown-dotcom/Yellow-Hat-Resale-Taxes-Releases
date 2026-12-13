@@ -1,0 +1,114 @@
+name: Publish Yellow Hat 3.0.145
+on:
+  push:
+    branches: [release-3-0-145]
+    paths: ['.github/workflows/publish-yhr-30145.yml']
+permissions:
+  contents: write
+concurrency:
+  group: yellow-hat-staged-apk-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases' && github.ref == 'refs/heads/release-3-0-145' && github.event.head_commit.message == 'Publish verified Yellow Hat 3.0.145'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify signed installer, preserve prior release and update feed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          repo=ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases
+          stage=staging-30145
+          old_tag=v3.0.144
+          new_tag=v3.0.145
+          old_name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.144.apk
+          new_name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.145.apk
+          old_sha=971a6b0ab8986d876b3b14b368cd31febfb649f6bd34db75cdf59cbf1cc35144
+          old_head=5fd54b4e7f371d974d6c627e0c67545cf85e0bbd
+          old_feed=a5c0c67e82443316a088ebdb229c8f53868dfd56
+          signer='Signer #1 certificate SHA-256 digest: 48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4'
+          new_sha="$(jq -er .signedApkSha256 "$stage/manifest.json")"
+          patch_sha="$(jq -er .patchSha256 "$stage/manifest.json")"
+          source_sha="$(jq -er .sourceSha "$stage/manifest.json")"
+          [[ "$new_sha" =~ ^[0-9a-f]{64}$ && "$patch_sha" =~ ^[0-9a-f]{64}$ && "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+          test "$source_sha" = "01ed64da677477fd63dba46ee81bb24351776938"
+          test "$new_sha" = "22fe7c313ab81bb6e8414a125f4fb41177a738e087a75e4d6e044a7b4d6f48c4"
+          test "$patch_sha" = "5d433baedb6e258972c538a3d7a73fa7bfdf128a98048de8bf0ac22ee5d258a8"
+          tools="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0"
+          test -x "$tools/apksigner" && test -x "$tools/aapt"
+          work="$(mktemp -d)"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          test "$(git rev-parse origin/main:version.json)" = "$old_feed"
+          git show origin/main:version.json > "$work/old.json"
+          jq -e --arg s "$old_sha" '.version=="3.0.144" and .versionCode==255 and .sha256==$s' "$work/old.json" >/dev/null
+          gh release download "$old_tag" --repo "$repo" --pattern "$old_name" --dir "$work"
+          echo "$old_sha  $work/$old_name" | sha256sum -c -
+          cat "$stage"/part-* > "$work/patch.zst"
+          echo "$patch_sha  $work/patch.zst" | sha256sum -c -
+          echo "4cd47ce6cb57b023e6be70dc75f3085e10e79f16792fbdc561a6f2697fdaef5b  $stage/apk-dex-transport.py" | sha256sum -c -
+          echo "e3b0490840679f2a71068e03e007406560d22897153bd222c263a001c43cdca2  $stage/apk-dex-meta.json" | sha256sum -c -
+          python3 "$stage/apk-dex-transport.py" expand "$work/$old_name" "$work/old.expanded"
+          zstd -q -f --long=26 --patch-from="$work/old.expanded" -d "$work/patch.zst" -o "$work/new.expanded"
+          python3 "$stage/apk-dex-transport.py" restore "$work/new.expanded" "$work/$new_name" "$stage/apk-dex-meta.json"
+          echo "$new_sha  $work/$new_name" | sha256sum -c -
+          unzip -tq "$work/$new_name"
+          "$tools/apksigner" verify --verbose --print-certs "$work/$new_name" > "$work/signer.txt"
+          grep -Fx "$signer" "$work/signer.txt"
+          "$tools/aapt" dump badging "$work/$new_name" > "$work/manifest.txt"
+          grep -F "name='com.yellowhatresale.taxes' versionCode='256' versionName='3.0.145'" "$work/manifest.txt"
+          unzip -p "$work/$new_name" assets/www/src/app/sync/emergency-v2-release-gate.js > "$work/gate"
+          grep -Fx 'export const EMERGENCY_ADDITIONAL_V2_PAUSED=false;' "$work/gate"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/small-purchase-election.js > "$work/election"
+          grep -Fq 'unclassifiedLegacy' "$work/election"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/test-certificate-review.js > "$work/test-certificate"
+          grep -Fq 'sealTestCertificates' "$work/test-certificate"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/small-purchase-election-statement.js > "$work/statement"
+          grep -Fq 'XXX-XX-XXXX' "$work/statement"  
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/tax-test-packet-retry.js > "$work/retry"
+          grep -Fq 'export async function saveTaxTestPacket' "$work/retry"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/certificate-close-review.js > "$work/certificates"
+          grep -Fq 'groupCertificateCloseCandidates' "$work/certificates"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/ledger-tax-disposition.js > "$work/tax-disposition"
+          grep -Fq 'export function ledgerTaxDisposition' "$work/tax-disposition"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/tax-overview-workspace.js > "$work/filing-retry"
+          grep -Fq 'Retry filing forms' "$work/filing-retry"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/tax-overview-data.js > "$work/filing-export"
+          grep -Fq 'requireVerifiedAccess:true' "$work/filing-export"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/isolated/paired-tax-read-session.js > "$work/filing-scope"
+          grep -Fq '?scope=filing-forms' "$work/filing-scope"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/cbj-close-packet.js > "$work/local-form-review"
+          grep -Fq 'const reviewedForms=filingFormAuditSummary(localRecords' "$work/local-form-review"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/filing-registry-export.js > "$work/registry-originals"
+          grep -Fq 'verifyRegisteredFilingPdf(record,source)' "$work/registry-originals"
+          if ! gh release view "$new_tag" --repo "$repo" >/dev/null 2>&1; then
+            gh release create "$new_tag" "$work/$new_name" --draft --target "$old_head" --repo "$repo" --title 'Yellow Hat Resale 3.0.145' --notes 'Filing packets use the selected fiscal year’s registry for originals and put reviewed PDFs in the test packets. The previous installer is retained.'
+          fi
+          mkdir -p "$work/readback"
+          gh release download "$new_tag" --repo "$repo" --pattern "$new_name" --dir "$work/readback"
+          echo "$new_sha  $work/readback/$new_name" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          gh release edit "$new_tag" --repo "$repo" --draft=false
+          url="https://github.com/$repo/releases/download/$new_tag/$new_name"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 4 --max-time 120 "$url" -o "$work/public.apk"
+          echo "$new_sha  $work/public.apk" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          git switch --detach "$old_head"
+          jq --arg url "$url" --arg hash "$new_sha" --arg src "$source_sha" --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" '{product,version:"3.0.145",versionCode:256,apkUrl:$url,sha256:$hash,sourceSha:$src,publishedAt:$now}' "$work/old.json" > version.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add version.json
+          git commit -m 'Enable verified Android 3.0.145'
+          git push origin HEAD:refs/heads/main
+          git fetch origin main
+          git show origin/main:version.json | jq -e --arg s "$new_sha" --arg u "$url" --arg c "$source_sha" '.version=="3.0.145" and .versionCode==256 and .sha256==$s and .apkUrl==$u and .sourceSha==$c'
