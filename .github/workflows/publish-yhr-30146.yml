@@ -34,7 +34,7 @@ jobs:
           old_sha=22fe7c313ab81bb6e8414a125f4fb41177a738e087a75e4d6e044a7b4d6f48c4
           old_head=73c0562acb984c6ab06a29059a84672fda49e441
           old_feed=de70c17a7fc2b6055a743c0979f2772ff8630ebf
-          signer='Signer #1 certificate SHA-257 digest: 48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4'
+          signer='Signer #1 certificate SHA-256 digest: 48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4'
           new_sha="$(jq -er .signedApkSha256 "$stage/manifest.json")"
           patch_sha="$(jq -er .patchSha256 "$stage/manifest.json")"
           source_sha="$(jq -er .sourceSha "$stage/manifest.json")"
