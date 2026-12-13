@@ -1,0 +1,131 @@
+name: Publish Yellow Hat 3.0.148
+on:
+  push:
+    branches: [release-3-0-148]
+    paths: ['.github/workflows/publish-yhr-30148.yml']
+permissions:
+  contents: write
+concurrency:
+  group: yellow-hat-staged-apk-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases' && github.ref == 'refs/heads/release-3-0-148' && github.event.head_commit.message == 'Publish verified Yellow Hat 3.0.148'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify signed installer, preserve prior release and update feed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          repo=ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases
+          stage=staging-30148
+          old_tag=v3.0.147
+          new_tag=v3.0.148
+          old_name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.147.apk
+          new_name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.148.apk
+          old_sha=05df5f5e17348d046635d29d2f8180fa32b186e7056f0cd52018afe2ce9e2a1b
+          old_head=31f8d6fc069190f6d87cdb172233291cc64f173e
+          old_feed=2b014107a1e81ba8082aaab45bc42aeaa311f4c7
+          signer='Signer #1 certificate SHA-256 digest: 48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4'
+          new_sha="$(jq -er .signedApkSha256 "$stage/manifest.json")"
+          patch_sha="$(jq -er .patchSha256 "$stage/manifest.json")"
+          source_sha="$(jq -er .sourceSha "$stage/manifest.json")"
+          [[ "$new_sha" =~ ^[0-9a-f]{64}$ && "$patch_sha" =~ ^[0-9a-f]{64}$ && "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+          test "$source_sha" = "7dee64eb631675221a049af3c5ff40242287e08e"
+          test "$new_sha" = "26a4f05aa1847cf176ae1a8a57c1d1e0d223474fbcb99df10a9a55004c00b283"
+          test "$patch_sha" = "c3e8815075bd4b6e0f63d253fb55e5565f39ddc4f81ce7aa6b515cd1c0e6bdcd"
+          tools="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0"
+          test -x "$tools/apksigner" && test -x "$tools/aapt"
+          work="$(mktemp -d)"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          test "$(git rev-parse origin/main:version.json)" = "$old_feed"
+          git show origin/main:version.json > "$work/old.json"
+          jq -e --arg s "$old_sha" '.version=="3.0.147" and .versionCode==258 and .sha256==$s' "$work/old.json" >/dev/null
+          gh release download "$old_tag" --repo "$repo" --pattern "$old_name" --dir "$work"
+          echo "$old_sha  $work/$old_name" | sha256sum -c -
+          cat "$stage"/part-* > "$work/patch.zst"
+          echo "$patch_sha  $work/patch.zst" | sha256sum -c -
+          echo "4cd47ce6cb57b023e6be70dc75f3085e10e79f16792fbdc561a6f2697fdaef5b  $stage/apk-dex-transport.py" | sha256sum -c -
+          echo "b34a78df1b4bc9eb4de2812d7d9fda2712e797c876b8b4bb6d106469ad6695c0  $stage/apk-dex-meta.json" | sha256sum -c -
+          python3 "$stage/apk-dex-transport.py" expand "$work/$old_name" "$work/old.expanded"
+          zstd -q -f --long=26 --patch-from="$work/old.expanded" -d "$work/patch.zst" -o "$work/new.expanded"
+          python3 "$stage/apk-dex-transport.py" restore "$work/new.expanded" "$work/$new_name" "$stage/apk-dex-meta.json"
+          echo "$new_sha  $work/$new_name" | sha256sum -c -
+          unzip -tq "$work/$new_name"
+          "$tools/apksigner" verify --verbose --print-certs "$work/$new_name" > "$work/signer.txt"
+          grep -Fx "$signer" "$work/signer.txt"
+          "$tools/aapt" dump badging "$work/$new_name" > "$work/manifest.txt"
+          grep -F "name='com.yellowhatresale.taxes' versionCode='259' versionName='3.0.148'" "$work/manifest.txt"
+          unzip -p "$work/$new_name" assets/www/src/app/sync/emergency-v2-release-gate.js > "$work/gate"
+          grep -Fx 'export const EMERGENCY_ADDITIONAL_V2_PAUSED=false;' "$work/gate"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/small-purchase-election.js > "$work/election"
+          grep -Fq 'unclassifiedLegacy' "$work/election"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/test-certificate-review.js > "$work/test-certificate"
+          grep -Fq 'sealTestCertificates' "$work/test-certificate"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/small-purchase-election-statement.js > "$work/statement"
+          grep -Fq 'XXX-XX-XXXX' "$work/statement"  
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/tax-test-packet-retry.js > "$work/retry"
+          grep -Fq 'export async function saveTaxTestPacket' "$work/retry"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/certificate-close-review.js > "$work/certificates"
+          grep -Fq 'groupCertificateCloseCandidates' "$work/certificates"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/ledger-tax-disposition.js > "$work/tax-disposition"
+          grep -Fq 'export function ledgerTaxDisposition' "$work/tax-disposition"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/tax-overview-workspace.js > "$work/filing-retry"
+          grep -Fq 'Retry filing forms' "$work/filing-retry"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/tax-overview-data.js > "$work/filing-export"
+          grep -Fq 'requireVerifiedAccess:true' "$work/filing-export"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/isolated/paired-tax-read-session.js > "$work/filing-scope"
+          grep -Fq '?scope=filing-forms' "$work/filing-scope"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/cbj-close-packet.js > "$work/local-form-review"
+          grep -Fq 'const reviewedForms=filingFormAuditSummary(localRecords' "$work/local-form-review"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/filing-registry-export.js > "$work/registry-originals"
+          grep -Fq 'verifyRegisteredFilingPdf(record,source)' "$work/registry-originals"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/fiscal-policy.js > "$work/policy-dates"
+          grep -Fq "effectiveOn:'2026-01-01'" "$work/policy-dates"
+          grep -Fq "documentedOn:'2026-01-01'" "$work/policy-dates"
+          if grep -Fq '2026-12-11' "$work/policy-dates"; then exit 1; fi
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/closing-document-layout.js > "$work/section-renderer"
+          grep -Fq 'Helvetica uses WinAnsiEncoding: emit the section sign' "$work/section-renderer"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/audit-findings-format.js > "$work/audit-format"
+          grep -Fxq " '## Confirmed problems'," "$work/audit-format"
+          grep -Fq 'When both the regulation and a relevant FAQ apply, give both' "$work/audit-format"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/audit-sales-coverage.js > "$work/audit-sales"
+          grep -Fq 'ebay-order-without-transaction-report' "$work/audit-sales"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/audit-expense-treatment.js > "$work/expense-audit"
+          grep -Fq 'Read the IRS Tangible Property Final Regulations FAQ' "$work/expense-audit"
+          grep -Fq 'including to otherwise qualifying materials and supplies' "$work/expense-audit"
+          if grep -Eiq 'basic desktop calculator|simple locking cash box' "$work/expense-audit"; then exit 1; fi
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/federal-audit-rules.js > "$work/audit-version"
+          grep -Fq "const version='1.3.7';" "$work/audit-version"
+          if ! gh release view "$new_tag" --repo "$repo" >/dev/null 2>&1; then
+            gh release create "$new_tag" "$work/$new_name" --draft --target "$old_head" --repo "$repo" --title 'Yellow Hat Resale 3.0.148' --notes 'The pre-filing audit now explains how to apply IRS expense rules alongside the business policy, without item-specific exceptions. No changes to books or tax calculations. The previous installer is retained.'
+          fi
+          mkdir -p "$work/readback"
+          gh release download "$new_tag" --repo "$repo" --pattern "$new_name" --dir "$work/readback"
+          echo "$new_sha  $work/readback/$new_name" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          gh release edit "$new_tag" --repo "$repo" --draft=false
+          url="https://github.com/$repo/releases/download/$new_tag/$new_name"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 4 --max-time 120 "$url" -o "$work/public.apk"
+          echo "$new_sha  $work/public.apk" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          git switch --detach "$old_head"
+          jq --arg url "$url" --arg hash "$new_sha" --arg src "$source_sha" --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" '{product,version:"3.0.148",versionCode:259,apkUrl:$url,sha256:$hash,sourceSha:$src,publishedAt:$now}' "$work/old.json" > version.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add version.json
+          git commit -m 'Enable verified Android 3.0.148'
+          git push origin HEAD:refs/heads/main
+          git fetch origin main
+          git show origin/main:version.json | jq -e --arg s "$new_sha" --arg u "$url" --arg c "$source_sha" '.version=="3.0.148" and .versionCode==259 and .sha256==$s and .apkUrl==$u and .sourceSha==$c'
