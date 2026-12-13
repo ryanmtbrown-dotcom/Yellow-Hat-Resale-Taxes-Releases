@@ -1,9 +1,9 @@
 {
   "product": "Yellow Hat Resale Inventory and Taxes",
-  "version": "3.0.146",
-  "versionCode": 257,
-  "apkUrl": "https://github.com/ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases/releases/download/v3.0.146/Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.146.apk",
-  "sha256": "10cc3caf4834360231a391328862e778c2fa288517437328db3f7fd0ca6cf6c1",
-  "sourceSha": "d508bd6a9de7567cc7905531bb96705be8cf88dd",
-  "publishedAt": "2026-12-13T20:38:34.000Z"
+  "version": "3.0.147",
+  "versionCode": 258,
+  "apkUrl": "https://github.com/ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases/releases/download/v3.0.147/Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.147.apk",
+  "sha256": "05df5f5e17348d046635d29d2f8180fa32b186e7056f0cd52018afe2ce9e2a1b",
+  "sourceSha": "e60def44e388cba32da878fc844cf995ff73c4c3",
+  "publishedAt": "2026-12-13T21:50:35.000Z"
 }
