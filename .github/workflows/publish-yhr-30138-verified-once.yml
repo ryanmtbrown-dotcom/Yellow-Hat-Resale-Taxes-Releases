@@ -1,0 +1,92 @@
+name: Publish Yellow Hat 3.0.138 once
+on:
+  push:
+    branches: [release-3-0-138-verified-r2]
+    paths: ['.github/workflows/publish-yhr-30138-verified-once.yml']
+permissions:
+  contents: write
+concurrency:
+  group: yellow-hat-staged-apk-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases' && github.ref == 'refs/heads/release-3-0-138-verified-r2' && github.event.head_commit.message == 'Publish verified Yellow Hat Resale 3.0.138'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify reconstruction and publish the exact signed APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          old_sha=8cf3aea621444792c9103910eed6e513068f946b98346765eaa9f9686fd09dfd
+          new_sha=23750845f465dc8ea017c14fef91448cb483c238d2b9974a37a31046505ee87b
+          patch_sha=a9a4713bc249614e29ce3cc96907cef9efdfcc7fd0b339da89c52148ebe3ccb2
+          source_sha=feb92bd73a2c4204033eb1f1f849749231c1da88
+          old_head=544bfadba8ab4a82a7ffe4bfc79d6c4ee4a3779d
+          feed_blob=7867a17d363942be4e0db749e340a68e5c861046
+          repo=ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases
+          old_name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.137.apk
+          new_name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.138.apk
+          tag=v3.0.138
+          work="$(mktemp -d)"
+          mkdir -p "$work/previous" "$work/readback" "$work/delta"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          test "$(git rev-parse origin/main:version.json)" = "$feed_blob"
+          git show origin/main:version.json > "$work/old.json"
+          jq -e --arg s "$old_sha" '.version=="3.0.137" and .versionCode==246 and .sha256==$s' "$work/old.json" >/dev/null
+          gh release download v3.0.137 --repo "$repo" --pattern "$old_name" --dir "$work/previous"
+          echo "$old_sha  $work/previous/$old_name" | sha256sum -c -
+          cat staging-30138/part-* | base64 -d > "$work/delta.tar.zst"
+          echo "$patch_sha  $work/delta.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$work/delta.tar.zst" -C "$work/delta" segment0.zst dex0.zst segment1.zst dex1.zst segment2.zst
+          python3 staging-30138/reconstruct.py apply "$work/previous/$old_name" "$work/$new_name" "$work/delta"
+          echo "$new_sha  $work/$new_name" | sha256sum -c -
+          unzip -tq "$work/$new_name"
+          export JAVA_HOME="${JAVA_HOME_17_X64:?Expected runner Java 17}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          tools="$sdk/build-tools/35.0.0"
+          if [ ! -x "$tools/apksigner" ] || [ ! -x "$tools/aapt" ]; then
+            sdkmanager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager -perm -111 | sort -V | tail -1)"
+            test -n "$sdkmanager"
+            "$sdkmanager" "build-tools;35.0.0"
+          fi
+          echo "Verifying both APK signatures with Android build-tools 35.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$work/previous/$old_name" | tee "$work/old-signer"
+          "$tools/apksigner" verify --verbose --print-certs "$work/$new_name" | tee "$work/new-signer"
+          old_signer="$(awk '/^Signer #1 certificate SHA-256 digest:/{print $NF;exit}' "$work/old-signer")"
+          new_signer="$(awk '/^Signer #1 certificate SHA-256 digest:/{print $NF;exit}' "$work/new-signer")"
+          test "$old_signer" = "48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4"
+          test "$old_signer" = "$new_signer"
+          "$tools/aapt" dump badging "$work/$new_name" > "$work/badging.txt"
+          sed -n '1p' "$work/badging.txt"
+          grep -q "name='com.yellowhatresale.taxes' versionCode='247' versionName='3.0.138'" "$work/badging.txt"
+          unzip -p "$work/$new_name" assets/www/src/app/sync/emergency-v2-release-gate.js > "$work/gate"
+          grep -Fx 'export const EMERGENCY_ADDITIONAL_V2_PAUSED=false;' "$work/gate"
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then exit 1; fi
+          gh release create "$tag" "$work/$new_name" --draft --target "$old_head" --repo "$repo" --title "Yellow Hat Resale 3.0.138" --notes "Year-close and policy review, tax archive safeguards, and operational reporting updates. Existing releases are retained."
+          gh release download "$tag" --repo "$repo" --pattern "$new_name" --dir "$work/readback"
+          echo "$new_sha  $work/readback/$new_name" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          gh release edit "$tag" --repo "$repo" --draft=false
+          url="https://github.com/$repo/releases/download/$tag/$new_name"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 4 --max-time 120 "$url" -o "$work/public.apk"
+          echo "$new_sha  $work/public.apk" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          git switch --detach "$old_head"
+          jq --arg url "$url" --arg hash "$new_sha" --arg src "$source_sha" --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" '{product,version:"3.0.138",versionCode:247,apkUrl:$url,sha256:$hash,sourceSha:$src,publishedAt:$now}' "$work/old.json" > version.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add version.json
+          git commit -m 'Enable verified Android update 3.0.138'
+          git push origin HEAD:refs/heads/main
+          git fetch origin main
+          git show origin/main:version.json | jq -e --arg s "$new_sha" '.version=="3.0.138" and .versionCode==247 and .sha256==$s'
