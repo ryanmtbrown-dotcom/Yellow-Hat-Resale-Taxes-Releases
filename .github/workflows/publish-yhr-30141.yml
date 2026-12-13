@@ -1,0 +1,95 @@
+name: Publish Yellow Hat 3.0.141
+on:
+  push:
+    branches: [release-3-0-141]
+    paths: ['.github/workflows/publish-yhr-30141.yml']
+permissions:
+  contents: write
+concurrency:
+  group: yellow-hat-staged-apk-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases' && github.ref == 'refs/heads/release-3-0-141' && github.event.head_commit.message == 'Publish verified Yellow Hat 3.0.141'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify signed installer, preserve prior release and update feed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          repo=ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases
+          stage=staging-30141
+          old_tag=v3.0.140
+          new_tag=v3.0.141
+          old_name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.140.apk
+          new_name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.141.apk
+          old_sha=751b2edf959b88005464e95574a5e7d06335da7f352306eb526a95b6c33e41a9
+          old_head=aefe704b8f39ce49b81b89def3ad25811579e067
+          old_feed=f23b8618e4349a8000e702b98309fc00fcd91e09
+          signer='Signer #1 certificate SHA-256 digest: 48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4'
+          new_sha="$(jq -er .signedApkSha256 "$stage/manifest.json")"
+          patch_sha="$(jq -er .patchSha256 "$stage/manifest.json")"
+          source_sha="$(jq -er .sourceSha "$stage/manifest.json")"
+          [[ "$new_sha" =~ ^[0-9a-f]{64}$ && "$patch_sha" =~ ^[0-9a-f]{64}$ && "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+          tools="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0"
+          test -x "$tools/apksigner" && test -x "$tools/aapt"
+          work="$(mktemp -d)"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          test "$(git rev-parse origin/main:version.json)" = "$old_feed"
+          git show origin/main:version.json > "$work/old.json"
+          jq -e --arg s "$old_sha" '.version=="3.0.140" and .versionCode==251 and .sha256==$s' "$work/old.json" >/dev/null
+          gh release download "$old_tag" --repo "$repo" --pattern "$old_name" --dir "$work"
+          echo "$old_sha  $work/$old_name" | sha256sum -c -
+          cat "$stage"/part-* > "$work/patch.zst"
+          echo "$patch_sha  $work/patch.zst" | sha256sum -c -
+          zstd -q -f --long=25 --patch-from="$work/$old_name" -d "$work/patch.zst" -o "$work/$new_name"
+          echo "$new_sha  $work/$new_name" | sha256sum -c -
+          unzip -tq "$work/$new_name"
+          "$tools/apksigner" verify --verbose --print-certs "$work/$new_name" > "$work/signer.txt"
+          grep -Fx "$signer" "$work/signer.txt"
+          "$tools/aapt" dump badging "$work/$new_name" > "$work/manifest.txt"
+          grep -F "name='com.yellowhatresale.taxes' versionCode='252' versionName='3.0.141'" "$work/manifest.txt"
+          unzip -p "$work/$new_name" assets/www/src/app/sync/emergency-v2-release-gate.js > "$work/gate"
+          grep -Fx 'export const EMERGENCY_ADDITIONAL_V2_PAUSED=false;' "$work/gate"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/small-purchase-election.js > "$work/election"
+          grep -Fq 'unclassifiedLegacy' "$work/election"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/test-certificate-review.js > "$work/test-certificate"
+          grep -Fq 'sealTestCertificates' "$work/test-certificate"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/small-purchase-election-statement.js > "$work/statement"
+          grep -Fq 'XXX-XX-XXXX' "$work/statement"  
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/tax-test-packet-retry.js > "$work/retry"
+          grep -Fq 'export async function saveTaxTestPacket' "$work/retry"
+          unzip -p "$work/$new_name" assets/www/src/app/taxes/certificate-close-review.js > "$work/certificates"
+          grep -Fq 'groupCertificateCloseCandidates' "$work/certificates"
+          if ! gh release view "$new_tag" --repo "$repo" >/dev/null 2>&1; then
+            gh release create "$new_tag" "$work/$new_name" --draft --target "$old_head" --repo "$repo" --title 'Yellow Hat Resale 3.0.141' --notes 'Test Both saves one set of Federal and Juneau documents. Books preserves marketplace CSVs for offline replay. The private filing statement and redacted test and audit copies stay separate. The previous installer is retained.'
+          fi
+          mkdir -p "$work/readback"
+          gh release download "$new_tag" --repo "$repo" --pattern "$new_name" --dir "$work/readback"
+          echo "$new_sha  $work/readback/$new_name" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          gh release edit "$new_tag" --repo "$repo" --draft=false
+          url="https://github.com/$repo/releases/download/$new_tag/$new_name"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 4 --max-time 120 "$url" -o "$work/public.apk"
+          echo "$new_sha  $work/public.apk" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          git switch --detach "$old_head"
+          jq --arg url "$url" --arg hash "$new_sha" --arg src "$source_sha" --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" '{product,version:"3.0.141",versionCode:252,apkUrl:$url,sha256:$hash,sourceSha:$src,publishedAt:$now}' "$work/old.json" > version.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add version.json
+          git commit -m 'Enable verified Android 3.0.141'
+          git push origin HEAD:refs/heads/main
+          git fetch origin main
+          git show origin/main:version.json | jq -e --arg s "$new_sha" --arg u "$url" --arg c "$source_sha" '.version=="3.0.141" and .versionCode==252 and .sha256==$s and .apkUrl==$u and .sourceSha==$c'
