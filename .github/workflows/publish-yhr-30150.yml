@@ -1,0 +1,103 @@
+name: Publish Yellow Hat 3.0.150
+on:
+  push:
+    branches: [release-3-0-150]
+    paths: ['.github/workflows/publish-yhr-30150.yml']
+permissions:
+  contents: write
+concurrency:
+  group: yellow-hat-staged-apk-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases' && github.event.head_commit.message == 'Publish verified Yellow Hat 3.0.150'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify staged unsigned and signed bytes, then publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          repo=ryanmtbrown-dotcom/Yellow-Hat-Resale-Taxes-Releases
+          old_head=e9c89c503e03d4157c17f3f321d5cac35e099313
+          old_blob=6de03dee303bb4e1864053c007e15115dc92b20f
+          provenance=5db01660958dbd5f1cd90bdecb320189baaf74b0
+          old_sha=edb72165fcc49f6f7f3b3fc51bbe86a825a627211de617f5d16cb0becea40d5e
+          signed_sha=230d5c51e271af263cdef6702d28ad1c088ba0710b7fdfbd3f08508fc84fadd0
+          unsigned_sha=5a923bf677c6538e4a942812414c873359591849b14c36afc011c061d5654636
+          old_name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.149.apk
+          name=Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.150.apk
+          signer=48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4
+          stage=staging-30150
+          work="$(mktemp -d)"
+          tools="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0"
+          test "$(git rev-parse HEAD^)" = "$provenance"
+          test "$(git rev-parse HEAD:$stage)" = "$(git rev-parse "$provenance:$stage")"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          test "$(git rev-parse origin/main:version.json)" = "$old_blob"
+          git show origin/main:version.json > "$work/old-feed.json"
+          jq -e --arg s "$old_sha" '.version=="3.0.149" and .versionCode==260 and .sha256==$s' "$work/old-feed.json" >/dev/null
+          python3 - "$stage" <<'PY'
+          import hashlib,json,pathlib,sys
+          p=pathlib.Path(sys.argv[1])
+          m=json.loads((p/'manifest.json').read_text())
+          assert set(m['files']) == {f.name for f in p.iterdir() if f.name!='manifest.json'}
+          for n,h in m['files'].items():
+              assert hashlib.sha256((p/n).read_bytes()).hexdigest()==h,n
+          PY
+          gh release download v3.0.149 --repo "$repo" --pattern "$old_name" --dir "$work"
+          echo "$old_sha  $work/$old_name" | sha256sum -c -
+          python3 "$stage/apk-dex-transport.py" expand "$work/$old_name" "$work/baseline"
+          for kind in private unsigned; do
+            cat "$stage/$kind"-part-* > "$work/$kind.zst"
+            delta_sha="$(jq -er --arg k "$kind" '.diffs[$k]' "$stage/manifest.json")"
+            [[ "$delta_sha" =~ ^[a-f0-9]{64}$ ]]
+            echo "$delta_sha  $work/$kind.zst" | sha256sum -c -
+            zstd -q -d -f --long=26 --patch-from="$work/baseline" "$work/$kind.zst" -o "$work/$kind.expanded"
+            python3 "$stage/apk-dex-transport.py" restore "$work/$kind.expanded" "$work/$kind.apk" "$stage/$kind-dex.json"
+          done
+          echo "$signed_sha  $work/private.apk" | sha256sum -c -
+          echo "$unsigned_sha  $work/unsigned.apk" | sha256sum -c -
+          mv "$work/private.apk" "$work/$name"
+          "$tools/apksigner" verify --verbose --print-certs "$work/$name" > "$work/signer.txt"
+          grep -Fx "Signer #1 certificate SHA-256 digest: $signer" "$work/signer.txt"
+          "$tools/zipalign" -c -P 16 4 "$work/$name"
+          "$tools/aapt" dump badging "$work/$name" > "$work/badging.txt"
+          grep -F "name='com.yellowhatresale.taxes' versionCode='261' versionName='3.0.150'" "$work/badging.txt"
+          unzip -p "$work/$name" assets/www/src/app/recovery/dropbox-partial-backup.js > "$work/identity.js"
+          grep -F 'expected!==state.accountId' "$work/identity.js"
+          unzip -p "$work/$name" assets/www/src/config/app-metadata.js > "$work/app-meta.js"
+          grep -F "version: '3.0.150'" "$work/app-meta.js"
+          if gh release view v3.0.150 --repo "$repo" >/dev/null 2>&1; then
+            echo 'Version already exists; will not overwrite.' >&2
+            exit 1
+          fi
+          gh release create v3.0.150 "$work/$name" --draft --target "$provenance" --repo "$repo"             --title 'Yellow Hat Resale 3.0.150'             --notes 'Dropbox backups identify the authorized account by its account ID rather than its email. Update both phones before confirming the shared Dropbox backup destination. In Backup Account Settings, use the verified Dropbox account; no account ID needs to be typed. The prior installer is retained.'
+          mkdir "$work/readback"
+          gh release download v3.0.150 --repo "$repo" --pattern "$name" --dir "$work/readback"
+          python3 "$stage/verify_signing_roundtrip.py" "$work/unsigned.apk" "$work/$name" "$work/readback/$name"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          gh release edit v3.0.150 --repo "$repo" --draft=false
+          url="https://github.com/$repo/releases/download/v3.0.150/$name"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 --max-time 120 "$url" -o "$work/public.apk"
+          python3 "$stage/verify_signing_roundtrip.py" "$work/unsigned.apk" "$work/$name" "$work/public.apk"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$old_head"
+          git switch --detach "$old_head"
+          jq --arg url "$url" --arg hash "$signed_sha" --arg src "$provenance" --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"             '{product,version:"3.0.150",versionCode:261,apkUrl:$url,sha256:$hash,sourceSha:$src,publishedAt:$now}' "$work/old-feed.json" > version.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add version.json
+          git commit -m 'Enable verified Android 3.0.150'
+          git push origin HEAD:refs/heads/main
+          git fetch origin main
+          git show origin/main:version.json | jq -e --arg s "$signed_sha" --arg u "$url" --arg c "$provenance"             '.version=="3.0.150" and .versionCode==261 and .sha256==$s and .apkUrl==$u and .sourceSha==$c'
