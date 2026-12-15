@@ -1,0 +1,39 @@
+{
+  "oldApkSha256": "edb72165fcc49f6f7f3b3fc51bbe86a825a627211de617f5d16cb0becea40d5e",
+  "unsignedApkSha256": "5a923bf677c6538e4a942812414c873359591849b14c36afc011c061d5654636",
+  "signedApkSha256": "230d5c51e271af263cdef6702d28ad1c088ba0710b7fdfbd3f08508fc84fadd0",
+  "diffs": {
+    "private": "f6a0edb4937173f4a138116cdb5d2597a56fcd7cd0a8ec5c7983c2f33ff441a2",
+    "unsigned": "251c5e12c56231e45d33a72152da078778bb67635a57f8476db19c4d459ff01f"
+  },
+  "files": {
+    "apk-dex-transport.py": "4cd47ce6cb57b023e6be70dc75f3085e10e79f16792fbdc561a6f2697fdaef5b",
+    "private-dex.json": "8e81d4175de9e6ac0a1080c984ccea96124e3698213622dc7261f0b99218a756",
+    "private-part-00": "18f3b1ad11e17f70d259be6453bf82ad8b3416a58d8b85d88f0e963df71bbed7",
+    "private-part-01": "f5f0ebbafe3911ac8d44adab20195559fc392ed67c13542c647ef5864799a49d",
+    "private-part-02": "662afc166034dae1e93ebd5318250bb5d17b1913c28a647d92b2bbdc593e1dbd",
+    "private-part-03": "2da84bf4f4e376b94c7cf42bad38aacd6e3a615a088a9007f5eb1849378552fd",
+    "private-part-04": "c0077b203288f073f64946cc2ad32ba8f07c5d5023f7722fa6a3a9308d4e3cd5",
+    "private-part-05": "36de03b8a3ffa62c8570726d8b1945542d66251e63b3926962efa81017e92b84",
+    "private-part-06": "4d08106f9932a9b4a40ad9eadc8c20d0885605ce76ffeeb5c7b1dafd1aab00ee",
+    "private-part-07": "0b039f03ad1ce16ddbba678583e5274c545c78036c359e3ca16e29f150e73a72",
+    "private-part-08": "3218568d5be6dfcadb38bf4374c4064f21a653fb2c104cdeff2942d58dbed72a",
+    "private-part-09": "8bc7c6b73aa321ee09367f4485caab046db1b581e061136baa8b86cf3198fbfa",
+    "unsigned-dex.json": "a5533eadd2edb9a0c078a2e2a37a5dea7bbacb3f219275083b050cf0428498e8",
+    "unsigned-part-00": "d98bd5c7880804312a941854dfe2add66f5a40560c60c5849e7b07c5f686658a",
+    "unsigned-part-01": "7da3544fd1df4aa1da81344e7ebed040e01f59949a531b06700ca89068174248",
+    "unsigned-part-02": "622cebdbadb80aeb6bb33c57911c2e923227b859e3a4883b5bad863249141141",
+    "unsigned-part-03": "81dd6ceb885819089e02f3592a62da13cca6d461ef3937f2019989987e3c2c28",
+    "unsigned-part-04": "5f2a1e1741a6c06d11a13eb68d25ff85b0ee54490fdab3a093b9dc33ce14e064",
+    "unsigned-part-05": "c92a0afd54e9c5661b6fd4e97f5368837590d2232314951ffbefe4cdf9e9c04b",
+    "unsigned-part-06": "3e8c32c7b66571e0a4459b9802e50b7d4945db117611ab287a2f5166b69b6daf",
+    "unsigned-part-07": "26efd94ff78d7e62d0e7c7c734137a9955449365cbc185fa8bafe42d8e62d21d",
+    "unsigned-part-08": "e3c4d796bdc3c2e9e2c51f83776eb5f218a533d014d578e30b231782a97c0298",
+    "verify_signing_roundtrip.py": "73282eb63782d21deaefae50b18d768fe782264fb808d8d3d208e4659e07a2f4"
+  },
+  "version": "3.0.150",
+  "versionCode": 261,
+  "scope": "Reconstruction of the verified 3.0.149 package; changes confined to Dropbox account identity and version metadata. Base package supplies preserved compiled native dependencies.",
+  "baselineSourceSha": "5d73a778bf6825e51c086ed15090f7b6e38571b9",
+  "projectArchiveSha256": "873dd92ae47baf9c1fd70e7033312a3bcc46e0a2467cb9e9c45a2e9cd604b62a"
+}
