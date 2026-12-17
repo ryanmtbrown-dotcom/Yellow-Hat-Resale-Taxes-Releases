@@ -1,0 +1,68 @@
+name: Publish verified Yellow Hat 3.0.152
+on:
+  push:
+    branches: [release/yellow-hat-3.0.152]
+    paths: [.github/workflows/publish-30152.yml]
+concurrency:
+  group: yellow-hat-release
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APK: Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.152.apk
+      SIGNED_SHA: 289c984ea8aee06bce51953dfea856bac7207978e68ac09ec24676ae416cfc02
+      UNSIGNED_SHA: 401cc0c33de8c4b21c35311184e855670f848cea87d562ac5d5419884c5b5c8a
+      PREVIOUS_SHA: 64d2b6ed4a73f7bcc69e771e7313367b62f5d1d586923ba527ee2bd438f9dc90
+      CERT: 48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct the two verified APKs and validate signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          prior="Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.150.apk"
+          gh release download v3.0.150 --repo "$GITHUB_REPOSITORY" --pattern "$prior"
+          echo "230d5c51e271af263cdef6702d28ad1c088ba0710b7fdfbd3f08508fc84fadd0  $prior" | sha256sum -c -
+          echo "6e2c0ff330af98695961bb0e0c9d7c31e98d43f9b941e20f326c80a320ac8422  staging/unsigned.zst" | sha256sum -c -
+          echo "a79506850f0a6a2db80500137794ba3a43a0d82499af3bdf87467883ab5db9a9  staging/signed.zst" | sha256sum -c -
+          zstd -q -d --patch-from="$prior" staging/unsigned.zst -o unsigned.apk
+          zstd -q -d --patch-from="$prior" staging/signed.zst -o "$APK"
+          echo "$UNSIGNED_SHA  unsigned.apk" | sha256sum -c -
+          echo "$SIGNED_SHA  $APK" | tee SHA256SUMS | sha256sum -c -
+          tool="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          test -x "$tool"
+          "$tool" verify --print-certs "$APK" | tee signer.txt
+          grep -F "certificate SHA-256 digest: $CERT" signer.txt
+          "$(dirname "$tool")/aapt" dump badging "$APK" > package.txt
+          grep -F "name='com.yellowhatresale.taxes' versionCode='263' versionName='3.0.152'" package.txt
+          python3 staging/verify_signing_roundtrip.py unsigned.apk "$APK" "$APK"
+      - name: Publish only after exact draft download verification, then verify again
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create v3.0.152 "$APK" SHA256SUMS --draft --target "$GITHUB_SHA" --title "Yellow Hat Resale 3.0.152" --notes-file RELEASE-NOTES.md
+          gh release download v3.0.152 --pattern "$APK" --dir draft-download
+          cmp "$APK" "draft-download/$APK"
+          gh release edit v3.0.152 --draft=false --latest
+          gh release download v3.0.152 --pattern "$APK" --dir published-download
+          python3 staging/verify_signing_roundtrip.py unsigned.apk "$APK" "published-download/$APK"
+          gh release view v3.0.152 --json tagName,isDraft,url --jq 'select(.isDraft==false)' | tee verified-release.json
+          test -s verified-release.json
+      - name: Point the app updater to the verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          old="$(gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main")"
+          prior_file="$(jq -r '.content' <<<"$old" | base64 -d)"
+          test "$(jq -r '.version' <<<"$prior_file")" = "3.0.151"
+          test "$(jq -r '.sha256' <<<"$prior_file")" = "$PREVIOUS_SHA"
+          jq -n --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/v3.0.152/$APK" --arg sha "$SIGNED_SHA" --arg source "$GITHUB_SHA" --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" \
+            '{product:"Yellow Hat Resale Inventory and Taxes",version:"3.0.152",versionCode:263,apkUrl:$url,sha256:$sha,sourceSha:$source,publishedAt:$now}' > version.json
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/version.json" -f message="Publish verified Yellow Hat Resale 3.0.152 updater" -f branch=main -f sha="$(jq -r '.sha' <<<"$old")" -f content="$(base64 -w0 version.json)" --jq '.commit.sha'
+          gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .content | base64 -d > published-version.json
+          cmp version.json published-version.json

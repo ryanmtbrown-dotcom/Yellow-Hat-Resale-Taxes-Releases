@@ -1,0 +1,1 @@
+Yellow Hat's CSV import now offers a personal/business purchase split or a pending payment directly at final review. Multiple scans still make one lot. Etched foil remains a separate inventory finish. Install over the previous version without uninstalling. No live records were modified by preparing this release.
