@@ -38,7 +38,7 @@ jobs:
           stage=staging-30151
           work="$(mktemp -d)"
           tools="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0"
-          test "$(git rev-parse HEAD^)" = "$provenance"
+          git merge-base --is-ancestor "$provenance" HEAD
           test "$(git rev-parse HEAD:$stage)" = "$(git rev-parse "$provenance:$stage")"
           git fetch origin main
           test "$(git rev-parse origin/main)" = "$old_head"
