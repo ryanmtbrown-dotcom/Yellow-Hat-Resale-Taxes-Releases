@@ -1,0 +1,1 @@
+Yellow Hat Resale now saves the shipping date and Shipped status together for single and bulk order updates. A new Shipped record cannot be saved without a date, and an existing date cannot be cleared while the order is shipped. Existing undated orders are not automatically changed by this fix. Update over 3.0.152 without uninstalling.
