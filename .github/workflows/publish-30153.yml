@@ -71,3 +71,5 @@ jobs:
           gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/version.json" -f message="Publish verified Yellow Hat Resale 3.0.153 updater" -f branch=main -f sha="$(jq -r '.sha' <<<"$old")" -f content="$(base64 -w0 version.json)" --jq '.commit.sha'
           gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .content | base64 -d > published-version.json
           cmp version.json published-version.json
+
+# Isolated shipment-date release; do not reuse this one-shot workflow.
