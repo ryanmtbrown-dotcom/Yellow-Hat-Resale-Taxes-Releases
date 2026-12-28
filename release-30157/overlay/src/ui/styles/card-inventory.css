@@ -1,0 +1,752 @@
+/** Owner: Card Inventory presentation. Purpose: compact, touch-friendly inventory menus, lot cards and guided entry. */
+.cardinv{width:min(100%,720px);margin:0 auto;padding:12px 12px max(36px,env(safe-area-inset-bottom));display:grid;gap:16px;color:#eaf4fb;min-width:0}
+.cardinv *{box-sizing:border-box;min-width:0}
+.cardinv-header{display:grid;gap:7px;padding:8px 0 2px}
+.cardinv-header small{letter-spacing:.14em;color:#f2c762;font-size:.72rem;font-weight:800}
+.cardinv-header h1{margin:0;color:#fff;font:800 clamp(1.65rem,6vw,2.5rem)/1.2 Georgia,serif;overflow-wrap:anywhere}
+.cardinv-back{color:#e7f2ff;background:transparent;border:0;text-align:left;font-size:1rem;min-height:44px;justify-self:start;padding:6px 0}
+.cardinv-intro,.cardinv-hint{color:#c1d2dc;line-height:1.5;margin:0}
+.cardinv-hint{font-size:.85rem}
+.cardinv-menu,.cardinv-lots,.cardinv-lines{display:grid;gap:10px}
+.cardinv-button{appearance:none;border:1px solid #42647a;background:#17364a;color:#f6f9fc;min-height:48px;padding:13px 16px;border-radius:13px;text-align:center;font-weight:750;font-size:.98rem;cursor:pointer}
+.cardinv-button:focus-visible,.cardinv-back:focus-visible,.cardinv-lot:focus-visible{outline:3px solid #fbcd5e;outline-offset:2px}
+.cardinv-primary{color:#171e22;background:linear-gradient(135deg,#fbe087,#eebd45);border-color:#f4d570}
+.cardinv-tile{width:100%;text-align:left;font-size:1.15rem;display:flex;justify-content:space-between;align-items:center;min-height:78px;background:linear-gradient(130deg,#19475d,#0b2d40)}
+.cardinv-tile span{color:#f1c765;font-size:1.5rem}
+.cardinv-panel,.cardinv-lot,.cardinv-line{background:#102f42;border:1px solid #2e536a;border-radius:15px;padding:15px}
+.cardinv-panel{display:grid;gap:10px}
+.cardinv-panel h2{margin:0;font-size:1.1rem}
+.cardinv-panel p{margin:0;line-height:1.45}
+.cardinv-summary{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:#c3d8e5;font-size:.87rem}
+.cardinv-lot{display:grid;gap:6px;text-align:left;color:#f7fafc;width:100%;font:inherit;cursor:pointer}
+.cardinv-lot strong{font-size:1.08rem}
+.cardinv-lot span{color:#f2d17b;font-weight:650}
+.cardinv-lot small,.cardinv-line small{color:#c4d5df;font-size:.82rem;overflow-wrap:anywhere}
+.cardinv-line{display:grid;gap:4px}
+.cardinv-line button{justify-self:start;padding:6px 10px;color:#ffdaaa;background:transparent;border:1px solid #8c6171;border-radius:8px}
+.cardinv-form{display:grid;gap:14px}
+.cardinv-form h3{margin:3px 0 0;font-size:1.05rem}
+.cardinv-field{display:grid;gap:5px;color:#deeaf1;font-weight:650;font-size:.9rem}
+.cardinv-field input,.cardinv-field select,.cardinv-field textarea{width:100%;background:#071f2f;color:#fff;border:1px solid #527088;border-radius:10px;min-height:46px;padding:10px 12px;font:inherit}
+.cardinv-field textarea{min-height:80px;resize:vertical}
+.cardinv-field input:focus,.cardinv-field select:focus,.cardinv-field textarea:focus{outline:2px solid #f3c962;outline-offset:1px}
+.cardinv-check{display:flex;align-items:flex-start;gap:12px;font-size:.9rem;line-height:1.45}
+.cardinv-check input{width:20px;height:20px;flex:none;accent-color:#efc85f}
+.cardinv-step{color:#f2ce73;font-size:.78rem;font-weight:800;letter-spacing:.08em;margin:0}
+.cardinv-notice,.cardinv-warning{margin:0;padding:12px;border-radius:10px;background:#41321b;color:#ffe1a0;overflow-wrap:anywhere;line-height:1.4}
+@media(max-width:350px){.cardinv{padding-inline:6px}.cardinv-panel,.cardinv-lot,.cardinv-line{padding:11px}}
+@media(prefers-reduced-motion:no-preference){.cardinv-button:active,.cardinv-lot:active{transform:scale(.99)}}
+
+.cardinv h2{font-size:1.12rem;margin:8px 0 0}
+.cardinv-panel h3{font-size:1.05rem;margin:0;overflow-wrap:anywhere}
+.cardinv-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cardinv-metrics > .cardinv-metric{background:#092538;border:1px solid #35566b;border-radius:10px;padding:10px;font-size:.8rem;line-height:1.45}
+.cardinv-metrics strong{font-size:1.12rem;color:#f6d578;overflow-wrap:anywhere}
+.cardinv-details{display:grid;gap:8px}
+.cardinv-details summary{min-height:44px;display:flex;align-items:center;color:#d5eafa;cursor:pointer;font-weight:700}
+.cardinv-details[open] .cardinv-line{margin:6px 0}
+.cardinv-panel>.cardinv-button{width:100%}
+
+
+/* v0.2.41: Accessible light canvas with dark text and compact professional surfaces. */
+.cardinv{color:#183447;gap:14px}
+.cardinv-header{gap:4px;margin:0 0 5px;padding:4px 0}
+.cardinv-header h1{color:#133146!important;font:750 clamp(1.55rem,5.5vw,2rem)/1.2 system-ui,-apple-system,sans-serif!important;letter-spacing:-.035em}
+.cardinv-header small{color:#956b09;font-size:.67rem;font-weight:850}
+.cardinv-back{color:#254b60!important;font-size:.94rem}
+.cardinv-intro,.cardinv-hint,.cardinv-summary,.cardinv-helperline{color:#526878!important}
+.cardinv-helperline{font-size:.85rem;line-height:1.46;margin:3px 0 9px}
+.cardinv-section-title{margin:15px 0 0!important;color:#183447;font-size:1.04rem!important;font-weight:800}
+.cardinv-button{border-radius:11px;min-height:46px}
+.cardinv-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cardinv-action-grid .cardinv-button{font-size:.86rem;min-height:49px;padding:9px 8px}
+.cardinv-profit-actions .cardinv-button:last-child{grid-column:1/-1;background:#ecf2f5;color:#264353;border:1px solid #adbdc8}
+.cardinv-panel{box-shadow:0 4px 18px #0b2b4020;border:1px solid #31566e}
+.cardinv-panel-heading,.cardinv-slimheading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cardinv-panel-heading h2,.cardinv-slimheading h2{margin:0!important;font-size:1.02rem}
+.cardinv-pill{background:#254a5e;border:1px solid #597689;color:#f4f8fb;border-radius:999px;padding:5px 9px;font-size:.74rem;white-space:nowrap}
+.cardinv-metrics{gap:8px}
+.cardinv-metrics .cardinv-metric{background:#092638;border:1px solid #36586b;border-radius:11px;padding:11px 10px;display:grid;gap:8px}
+.cardinv-metric strong{font-size:1.29rem;line-height:1.15;color:#f8d677;letter-spacing:-.03em}
+.cardinv-metric-head{display:flex;gap:5px;align-items:center;justify-content:space-between;font-size:.77rem;color:#dce7ed}
+.cardinv-inline-state{font-size:.83rem;color:#def1fa;margin:0;padding:7px 0;line-height:1.4}
+.cardinv-inline-state.muted{color:#c0d3de}
+.cardinv-inline-state.warning{color:#ffd391}
+.cardinv-panel .cardinv-details{background:#173c51;padding:7px 10px;border-radius:10px}
+.cardinv-set{background:#fff;color:#1a364a;border:1px solid #c7d6df;border-radius:13px;overflow:visible;box-shadow:0 3px 12px #11364916;margin:0 0 10px}
+.cardinv-set>summary{list-style:none;cursor:pointer;min-height:104px;padding:13px 14px;display:grid;gap:8px}
+.cardinv-set>summary::-webkit-details-marker{display:none}
+.cardinv-set-title{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.cardinv-set-title strong{font-size:1.02rem}
+.cardinv-set-title span{font-size:.8rem;color:#567084;white-space:nowrap}
+.cardinv-set-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;color:#274457;font-size:.77rem}
+.cardinv-set-metrics span{background:#eef4f7;border:1px solid #e1e9ed;border-radius:7px;padding:7px}
+.cardinv-negative{color:#aa543d!important}
+.cardinv-set-body{padding:13px 12px;border-top:1px solid #dce6ec;display:grid;gap:7px}
+.cardinv-cardrow{border:1px solid #dae6ed;background:#f6f9fa;border-radius:10px;padding:11px 10px;display:grid;gap:8px}
+.cardinv-cardname{display:grid;gap:4px;min-width:0}
+.cardinv-cardname strong{font-size:.92rem;overflow-wrap:anywhere}
+.cardinv-cardname small{color:#526b7d;font-size:.75rem;overflow-wrap:anywhere}
+.cardinv-cardnums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;color:#355266;font-size:.8rem}
+.cardinv-cardnums strong{color:#196276}
+.cardinv-order>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;min-height:45px}
+.cardinv-order>summary::-webkit-details-marker{display:none}
+.cardinv-order>summary span{font-size:.79rem;color:#b5cddc}
+.cardinv-order .cardinv-lines{gap:5px}
+.cardinv-button-small{min-height:38px;padding:7px 11px;font-size:.82rem}
+.cardinv-shippingrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;background:#fff;color:#18364c;border:1px solid #cddce5;border-radius:12px}
+.cardinv-shippingrow>div{display:grid;gap:3px}
+.cardinv-shippingrow strong{font-size:.94rem}
+.cardinv-shippingrow span,.cardinv-shippingrow small{font-size:.79rem;color:#557185}
+.cardinv-gear{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid #b7ccd9;background:#e9f2f7;color:#1f4c64;font-size:1.3rem;cursor:pointer}
+.cardinv-slimheading h2{color:#183447}
+.cardinv-upload,.cardinv-small-upload{display:grid;gap:7px;background:#eaf2f6;border:1px dashed #8aa8b9;border-radius:10px;padding:11px;color:#18475f;font-weight:700;font-size:.85rem}
+.cardinv-upload input{max-width:100%;font-size:.78rem;color:#234759}
+.cardinv-small-upload{padding:8px 10px;position:relative;cursor:pointer;white-space:nowrap}
+.cardinv-small-upload input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.cardinv-danger{background:#8b3733;border-color:#bd6d69;color:#fff}
+.cardinv-form>.cardinv-field{color:#e7f2f7}
+.cardinv-form .cardinv-check{color:inherit}
+.cardinv-panel .cardinv-helperline{color:#c5d9e2!important}
+.cardinv-panel [data-shipping-update] .cardinv-field{color:#e7f2f7}
+.cardinv-notice{font-size:.86rem;background:#17384c;color:#e5eff5;border:1px solid #567589}
+.cardinv-summary{font-weight:650}
+@media(min-width:540px){.cardinv-action-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cardinv-profit-actions .cardinv-button:last-child{grid-column:auto}}
+@media(max-width:360px){.cardinv-panel,.cardinv-set-body{padding:10px}.cardinv-set>summary{padding:11px}.cardinv-metrics .cardinv-metric{padding:8px}.cardinv-metric strong{font-size:1.1rem}}
+
+/* Yellow Hat premium mobile theme: one light canvas, purposeful navy/gold actions. */
+.cardinv{background:linear-gradient(180deg,#eaf3f8 0,#f6fafc 470px,#f9fbfd 100%);border-radius:15px;padding:clamp(8px,3vw,18px);gap:13px;min-height:calc(100dvh - 130px);color:#17364c}
+.cardinv-header{position:relative;background:linear-gradient(135deg,#103953,#0a283f);border-radius:14px;padding:12px 15px 14px;box-shadow:0 4px 13px #0a304223;border-bottom:3px solid #e5b43a}
+.cardinv-header h1{color:#fff2c5!important;font-weight:850!important;font-size:clamp(1.27rem,5.4vw,2.02rem)!important}
+.cardinv-header small{color:#f5ce73}
+.cardinv-back{color:#eff7fb!important;min-height:46px}
+.cardinv-tile{border:1px solid #2c607c;min-height:72px;border-radius:13px;box-shadow:0 5px 14px #10364a24;background:linear-gradient(130deg,#1a526b,#0b304a);color:#fff8e7;font-weight:820}
+.cardinv-tile:focus-visible,.cardinv-button:focus-visible{outline:3px solid #f0b72d;outline-offset:2px}
+.cardinv-panel{background:#fff;color:#153448;border:1px solid #bcd0dc;box-shadow:0 4px 16px #09354a14;border-radius:15px}
+.cardinv-panel h2,.cardinv-panel h3,.cardinv-slimheading h2{color:#123c57}
+.cardinv-panel .cardinv-helperline{color:#466278!important}
+.cardinv-panel>.cardinv-button{max-width:100%}
+.cardinv-pill{background:#e3edf4;color:#214860;border:1px solid #a8becb}
+.cardinv-metrics{gap:8px}
+.cardinv-metrics .cardinv-metric{min-height:99px;background:linear-gradient(148deg,#15455d,#0a293f);color:#eaf2f8;border-color:#275571;box-shadow:inset 0 1px #b0d1e21c}
+.cardinv-metrics .cardinv-profit{border-color:#d7a52e;background:linear-gradient(140deg,#214b62,#103146)}
+.cardinv-metric-head{font-weight:650;color:#dfeef7}
+.cardinv-metric strong{font-size:clamp(1rem,4.8vw,1.4rem);color:#ffd979}
+.cardinv-inline-state,.cardinv-inline-state.muted{color:#516b7d}
+.cardinv-inline-state.warning{color:#925018;background:#fff4dc;border:1px solid #e9d29d;border-radius:9px;padding:8px 10px}
+.cardinv-panel .cardinv-details{background:#f0f5f8}
+.cardinv-details summary{color:#1f4963}
+.cardinv-set{border:1px solid #b6cedb;border-top:3px solid #dcb144;box-shadow:0 3px 13px #0d38531a}
+.cardinv-set>summary{min-height:90px}
+.cardinv-set-title{flex-wrap:wrap}
+.cardinv-set-title strong{color:#0f3953;overflow-wrap:anywhere}
+.cardinv-set-title span{color:#37617a;font-weight:750}
+.cardinv-set-metrics span{background:#f0f6f9;color:#214a65;border-color:#d5e4ec;font-weight:650}
+.cardinv-set-metrics span:last-child{color:#145d55}
+.cardinv-set-body{border-top-color:#cfdde6;background:#fcfefe}
+.cardinv-cardrow{background:#f3f8fb;border-color:#cbdfe9}
+.cardinv-cardnums{gap:6px}
+.cardinv-cardnums>span{padding:5px 7px;background:#e9f2f7;border-radius:7px}
+.cardinv-order>summary{color:#143b54}
+.cardinv-order>summary span{color:#58758a}
+.cardinv-button{background:linear-gradient(140deg,#184965,#0d3049);border:1px solid #356983;color:#f6f9fe;box-shadow:0 2px 6px #0c36501a}
+.cardinv-primary{background:linear-gradient(125deg,#ffe28a,#e8b541);border-color:#d6a22f;color:#163047}
+.cardinv-button-subtle{background:#e6f0f5;color:#16425d;border-color:#a8c4d2}
+.cardinv-form>.cardinv-field,.cardinv-field{color:#21445a}
+.cardinv-field input,.cardinv-field select,.cardinv-field textarea{background:#fff;color:#14364b;border:1px solid #a3bac9;min-height:48px}
+.cardinv-notice{border-color:#799aaf}
+.cardinv-summary{display:flex;align-items:center;gap:6px;justify-content:space-between;color:#395b71!important}
+.cardinv-summary span:first-child{font-weight:850;color:#0e405d;font-size:1.03rem}
+.cardinv-count-alert{display:block;background:#fff0d6;color:#714212;border:1px solid #e1b05d;border-left:4px solid #da8a24;border-radius:10px;padding:11px;font-size:.86rem;line-height:1.4;margin:0}
+.cardinv-adjust__balance{display:grid;gap:4px;background:#eaf3f7;border:1px solid #c5d8e5;border-radius:12px;padding:15px}
+.cardinv-adjust__balance small{color:#526f80;font-weight:700}
+.cardinv-adjust__balance strong{font-size:1.55rem;color:#164860;font-variant-numeric:tabular-nums}
+.cardinv-adjust__footnote{font-size:.77rem;color:#526c7e}
+@media(max-width:360px){.cardinv{padding:7px}.cardinv-metrics{gap:6px}.cardinv-metrics .cardinv-metric{padding:9px 7px}.cardinv-metric-head{font-size:.69rem}.cardinv-metric strong{font-size:1.02rem}.cardinv-set>summary{padding:10px}.cardinv-set-metrics{gap:5px}.cardinv-set-metrics span{padding:6px;font-size:.71rem}}
+@media(min-width:720px){.cardinv{padding:22px}.cardinv-tile{min-height:85px}}
+
+/* v0.2.42 offline UI repair: intentionally top-align the fullscreen grid.
+   Without this, CSS grid stretch distributes its remaining height between
+   the header and one-item menu, creating two screen-sized faux buttons. */
+.cardinv{
+  align-content:start;
+  grid-auto-rows:max-content;
+}
+.cardinv-header{
+  align-self:start;
+  gap:4px;
+  padding:11px 15px 15px;
+  border-bottom-width:2px;
+}
+.cardinv-header h1{
+  font-size:clamp(1.33rem,5vw,1.78rem)!important;
+  line-height:1.2;
+  letter-spacing:-.025em;
+}
+.cardinv-back{min-height:36px;padding:2px 0;font-size:.88rem}
+.cardinv-menu{align-content:start;gap:9px}
+/* Menus are light, bounded navigation rows, distinct from the dark heading. */
+.cardinv-button.cardinv-tile{
+  min-height:56px;
+  height:auto;
+  padding:12px 15px;
+  background:#fff;
+  color:#163a54;
+  border:1px solid #c2d4df;
+  border-left:3px solid #e4b544;
+  border-radius:12px;
+  box-shadow:0 2px 9px #0c354411;
+  font-size:1rem;
+  font-weight:750;
+  line-height:1.35;
+}
+.cardinv-button.cardinv-tile span{font-size:1.25rem;color:#aa7c17;line-height:1}
+.cardinv-button.cardinv-tile:active{background:#edf6fa}
+.cardinv-button:not(.cardinv-tile){min-height:44px;font-size:.9rem;line-height:1.25}
+.cardinv-section-title{margin:10px 0 1px!important}
+.cardinv-panel-heading{flex-wrap:wrap}
+.cardinv-metrics .cardinv-metric{min-height:92px;padding:11px;gap:6px}
+.cardinv-metric-head{align-items:flex-start;line-height:1.4;overflow-wrap:anywhere}
+.cardinv-metric-head > span{min-width:0;flex:1 1 auto}
+.cardinv-metric strong{font-size:clamp(1.07rem,4.4vw,1.36rem);font-variant-numeric:tabular-nums}
+/* Every help affordance retains a 40px accessible touch target but looks
+   like a compact question-mark/info control instead of an oversized badge. */
+.cardinv-help-trigger{
+  flex:0 0 40px;
+  width:40px;
+  height:40px;
+  display:grid;
+  place-items:start center;
+  padding:1px 0 0;
+  border:0;
+  background:transparent;
+  cursor:pointer;
+  color:#153b4e;
+}
+.cardinv-help-trigger span{
+  display:grid;
+  place-items:center;
+  width:26px;
+  height:26px;
+  border:1px solid #d7b556;
+  border-radius:50%;
+  background:#ffe7a3;
+  font:750 .83rem/1 system-ui,sans-serif;
+  box-shadow:0 1px 2px #071b281f;
+}
+.cardinv-help-trigger:focus-visible,.cardinv-help-dialog__close:focus-visible{
+  outline:3px solid #d7a328;outline-offset:2px;border-radius:9px;
+}
+/* A native modal is positioned by the WebView viewport, not the metric card.
+   This avoids left/right crop and lets users dismiss with Back/Escape. */
+.cardinv-help-dialog{
+  box-sizing:border-box;
+  width:min(380px,calc(100vw - 32px));
+  max-width:calc(100vw - 32px);
+  max-height:min(72dvh,500px);
+  margin:auto;
+  padding:18px;
+  border:1px solid #b2c9d5;
+  border-top:3px solid #d7ad3c;
+  border-radius:15px;
+  background:#fff;
+  color:#183a50;
+  box-shadow:0 18px 60px #061c305e;
+  overflow:auto;
+}
+.cardinv-help-dialog::backdrop{background:rgba(3,22,34,.56)}
+.cardinv-help-dialog__top{display:flex;align-items:start;justify-content:space-between;gap:10px}
+.cardinv-help-dialog__top h2{margin:0;font-size:1.15rem;line-height:1.35;color:#123950}
+.cardinv-help-dialog__close{
+  flex:0 0 40px;width:40px;height:40px;margin:-7px -7px 0 0;
+  border:0;border-radius:10px;background:#eaf1f6;color:#254e63;
+  font-size:1.5rem;cursor:pointer;
+}
+.cardinv-help-dialog p{margin:9px 0 0;font-size:.93rem;line-height:1.55;overflow-wrap:anywhere}
+.cardinv-action-grid{align-content:start}
+.cardinv-profit-actions .cardinv-button{min-height:44px;padding:10px 8px}
+.cardinv-profit-actions .cardinv-button:last-child{
+  grid-column:1/-1;background:#edf3f6;color:#385266;border:1px solid #b9cbd7;
+  box-shadow:none;
+}
+@media(min-width:540px){
+  .cardinv-profit-actions .cardinv-button:last-child{grid-column:auto}
+}
+@media(max-width:340px){
+  .cardinv-metrics{grid-template-columns:minmax(0,1fr)}
+  .cardinv-header{padding:10px 12px 13px}
+  .cardinv-profit-actions{grid-template-columns:minmax(0,1fr)}
+}
+/* Read-only inventory lookup, without altering purchase/stock totals. */
+.cardinv-lookup{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(118px,1fr);gap:9px;padding:10px;border:1px solid #bfd4df;border-radius:12px;background:#fff;color:#18445d}
+.cardinv-lookup label{display:grid;gap:5px;min-width:0;font-size:.83rem;font-weight:800}
+.cardinv-lookup input,.cardinv-lookup select{box-sizing:border-box;width:100%;min-height:44px;padding:8px;border:1px solid #9ebccc;border-radius:9px;background:#f8fbfd;color:#183c54;font:650 .9rem system-ui}
+.cardinv-result-count{font-size:.82rem;color:#486b7b;margin:0 3px}
+@media(max-width:340px){.cardinv-lookup{grid-template-columns:1fr}}
+.cardinv-back{min-height:44px!important;padding:7px 2px}
+
+/* Premium inventory purchase rows: numbers without nested badge grids. */
+.cardinv-set{border:1px solid #b5cbd9;border-top:3px solid #d9af3a;border-radius:14px;background:#fff;box-shadow:0 3px 12px #082d4312}
+.cardinv-set>summary{min-height:88px;padding:12px 13px;gap:9px}
+.cardinv-set-title{gap:8px;align-items:baseline}
+.cardinv-set-title strong{font-size:1.01rem;line-height:1.25}
+.cardinv-set-title span{font-size:.77rem;white-space:normal;text-align:right;line-height:1.2}
+.cardinv-set-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;border-top:1px solid #e3ecf1;padding-top:8px}
+.cardinv-set-metrics span{padding:0;background:transparent;border:0;border-radius:0;font-size:.74rem;font-weight:650;line-height:1.32;color:#385c71}
+.cardinv-set-metrics span:last-child{color:#15705f}
+.cardinv-set-metrics span.cardinv-negative{color:#a64531!important}
+.cardinv-lookup{border-radius:13px;border-color:#c1d5df;background:#fff;box-shadow:0 2px 8px #0b34420d}
+.cardinv-result-count{margin:1px 2px;font-size:.79rem}
+
+/* v3.0.29 itemized browse modes: cards, sets, purchase lots and entries. */
+.cardinv-browse-modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cardinv-inline-filter{background:#fff;border:1px solid #bfd2dd;border-radius:12px;padding:10px 12px;color:#21465c}
+.cardinv-inline-filter input{margin-top:2px}
+.cardinv-browse-row{gap:10px}
+.cardinv-browse-jump{justify-self:start}
+@media(min-width:540px){.cardinv-browse-modes{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Current inventory browser: bounded, compact cards and touch-first controls. */
+.cardinv-browser,.cardinv-browse-toolbar,.cardinv-browse-body{display:grid;gap:10px;min-width:0}
+.cardinv-browse-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cardinv-browse-modes button{padding:8px;min-height:44px}
+.cardinv-browse-filters{background:#fff;border:1px solid #bfd4df;border-radius:12px;padding:8px 11px;color:#18445d}
+.cardinv-browse-filters>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:750}
+.cardinv-browse-filtergrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.cardinv-browse-filtergrid label{display:grid;gap:5px;font-size:.83rem;font-weight:700}
+.cardinv-browse-filtergrid select{width:100%;min-height:44px;border:1px solid #a8c4d2;border-radius:8px;background:#f8fbfd;color:#183c54;padding:6px;font:inherit}
+.cardinv-browse-chips{display:flex;flex-wrap:wrap;gap:6px}.cardinv-browse-chips:empty{display:none}
+.cardinv-browse-chips button,.cardinv-browse-default{color:#173a50;background:#fff4d2;border:1px solid #d7b65f;border-radius:20px;padding:8px 12px;min-height:44px;font:650 .8rem system-ui;cursor:pointer;overflow-wrap:anywhere}
+.cardinv-browse-default{justify-self:start;background:transparent;border-color:#b3c8d4;border-radius:8px}
+.cardinv-browse-group{background:#fff;border:1px solid #b6cedb;border-left:3px solid #dcb144;border-radius:12px;min-width:0;overflow:hidden}
+.cardinv-browse-group>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:12px;cursor:pointer;min-height:48px;color:#143c54;list-style:none}
+.cardinv-browse-group>summary::-webkit-details-marker{display:none}.cardinv-browse-group>summary strong{overflow-wrap:anywhere}.cardinv-browse-group>summary>.cardinv-browse-meta{font-size:.78rem;color:#375c71;text-align:right;max-width:140px;overflow-wrap:anywhere}
+.cardinv-browse-group>summary>.cardinv-browse-meta::after{content:' ▾'}.cardinv-browse-group[open]>summary>.cardinv-browse-meta::after{content:' ▴'}
+.cardinv-browse-group>summary>.cardinv-set-metrics,.cardinv-browse-group>summary>small{grid-column:1/-1}.cardinv-browse-body{border-top:1px solid #dce7ed;padding:8px;background:#f5f9fb}
+.cardinv-browse-entry{grid-template-columns:minmax(0,1fr) auto;align-items:start}.cardinv-browse-entry>div{display:grid;gap:4px;overflow-wrap:anywhere}.cardinv-browse-entry small{font-size:.79rem;color:#486879}.cardinv-browse-entry>button{grid-column:1/-1;justify-self:start;min-height:44px}
+@media(min-width:540px){.cardinv-browse-modes{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:350px){.cardinv-browse-filtergrid{grid-template-columns:1fr}.cardinv-browse-group>summary{grid-template-columns:1fr}.cardinv-browse-group>summary>.cardinv-browse-meta{text-align:left;max-width:none}}
+
+.cardinv{box-sizing:border-box;max-width:100%}
+
+.cardinv-browse-presets{display:grid;gap:8px;border-top:1px solid #dce7ed;margin-top:12px;padding-top:12px}.cardinv-browse-presets label{display:grid;gap:5px;font-size:.83rem;font-weight:700}.cardinv-browse-presets input,.cardinv-browse-presets select{width:100%;min-height:44px;padding:8px;border:1px solid #a8c4d2;border-radius:8px;background:#f8fbfd;color:#183c54;font:inherit}.cardinv-browse-presets small{font-size:.78rem;color:#486879;overflow-wrap:anywhere}
+
+.cardinv-browse-filters>.cardinv-browse-default{margin-left:6px}.cardinv-browse-presets>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:750;color:#173a50}.cardinv-browse-presets[open]>summary{margin-bottom:6px}
+@media(min-width:400px){.cardinv-browse-modes{grid-template-columns:repeat(4,minmax(0,1fr))}.cardinv-browse-modes button{padding:7px 4px;font-size:.79rem!important}}
+
+/* Compact financial detail and quieter acquisition metadata. */
+.cardinv-browse-heading{display:grid;gap:3px;min-width:0}.cardinv-browse-heading small{font-size:.76rem;color:#506d7e;overflow-wrap:anywhere;font-weight:500}
+.cardinv-browse-group>summary .cardinv-set-metrics span{text-align:left;max-width:none;overflow-wrap:anywhere}
+.cardinv-card-finance{grid-column:1/-1;display:grid;gap:5px;color:#25485d;min-width:0;padding:7px 0}.cardinv-card-finance .cardinv-set-metrics{padding-top:6px;gap:6px 10px}.cardinv-card-finance small{font-size:.73rem;color:#526e7e}.cardinv-cost-caption{display:flex;flex-wrap:wrap;gap:3px 9px;align-items:baseline}.cardinv-cost-caption strong{font-size:.89rem;color:#164860}.cardinv-browse-entry>.cardinv-card-finance{grid-column:1/-1}.cardinv-browse-body>.cardinv-card-finance{padding:5px 6px 12px}.cardinv-browse-entry>button{min-height:44px}.cardinv-filter-arrow::after{content:'▾';font-size:.85rem}.cardinv-browse-filters[open] .cardinv-filter-arrow::after{content:'▴'}.cardinv-browse-filters>summary>[data-filter-count]{margin-left:auto;margin-right:7px}.cardinv-entry-quantity{font-variant-numeric:tabular-nums}
+
+.cardinv-lot-origin{font-size:.76rem;color:#506d7e;overflow-wrap:anywhere}
+
+/* Inventory faces share the existing Pull List fills and tags; only layout is scoped here. */
+.cardinv .inventory-card-group{border:0;background:transparent;overflow:visible;border-radius:10px}
+.cardinv .inventory-card-group>summary{display:block;padding:0;min-height:48px;color:inherit;list-style:none}
+.cardinv .inventory-card-face{grid-template-columns:max-content max-content minmax(0,1fr) auto max-content 9px;gap:5px;min-height:58px;padding:6px 7px;border-radius:10px;box-shadow:0 1px 0 #ffffff78 inset,0 2px 0 #091321 inset,0 2px 4px #0004;max-width:100%}
+.cardinv .inventory-card-face .pull-card__identity{width:max-content;min-width:45px;max-width:75px;padding-right:5px}
+.cardinv .inventory-card-face .pull-card__identity span{font-size:.65rem;line-height:1.1;white-space:nowrap}
+.cardinv .inventory-card-face .pull-card__identity strong{font-size:1.12rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.03em;overflow-wrap:normal}
+.cardinv .inventory-card-face .pull-card__identity strong.inventory-long-number{font-size:.75rem;letter-spacing:-.025em}
+.cardinv .inventory-card-tags{display:flex;gap:4px;align-items:center}
+.cardinv .inventory-card-tag{display:grid;place-items:center;width:32px;height:32px;min-height:32px;min-width:32px;padding:0;border-radius:7px;font-size:.63rem;cursor:inherit}
+.cardinv .inventory-card-tag.pull-check--not-provided{background:linear-gradient(#727f90,#394354);border-color:#b9c3cd;color:white}
+.cardinv .inventory-card-text{display:grid;gap:2px;min-width:0;line-height:1.16;overflow-wrap:anywhere}
+.cardinv .inventory-card-text strong{font-size:.86rem;font-weight:780;overflow-wrap:anywhere}
+.cardinv .inventory-card-cost,.cardinv .inventory-card-count{font-size:.73rem;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+.cardinv .inventory-card-mana{display:flex;flex-wrap:wrap;gap:2px;max-width:38px;justify-content:center}
+.cardinv .inventory-card-mana:empty{display:none}
+.cardinv .inventory-card-face:has(.inventory-card-mana:empty){grid-template-columns:max-content max-content minmax(0,1fr) max-content 9px}
+.cardinv .inventory-card-mana .pull-mana{width:18px;height:18px;padding:2px}
+.cardinv .inventory-card-arrow{border:solid currentColor;border-width:0 1.5px 1.5px 0;width:6px;height:6px;transform:rotate(45deg);align-self:center}
+.cardinv .inventory-card-group[open]>summary .inventory-card-arrow{transform:rotate(225deg)}
+.cardinv .inventory-card-group>summary:focus-visible{outline:3px solid #bb8b23;outline-offset:2px;border-radius:10px}
+.cardinv .inventory-card-group>.cardinv-browse-body{border:1px solid #c5d5df;border-radius:0 0 10px 10px}
+@media(max-width:360px){.cardinv .inventory-card-face{gap:4px;padding:5px}.cardinv .inventory-card-tag{width:29px;height:29px;min-width:29px;min-height:29px;font-size:.59rem}.cardinv .inventory-card-face .pull-card__identity{min-width:41px}.cardinv .inventory-card-mana{max-width:18px}}
+
+.cardinv .cardinv-line.inventory-card-group{padding:0;gap:0}
+
+/* Inventory-only quantity: X first, aligned immediately before the chevron. */
+.cardinv .inventory-quantity-badge{height:34px;min-height:34px;min-width:34px;width:max-content;display:inline-flex;align-items:center;justify-content:center;gap:1px;padding:0 4px;border-radius:7px;font-variant-numeric:tabular-nums;cursor:inherit;white-space:nowrap;color:#fff}
+.cardinv .inventory-quantity-badge b{font-size:1.04rem;line-height:1;letter-spacing:-.045em;font-weight:950}
+.cardinv .inventory-quantity-prefix{font-size:.65rem;line-height:1;font-weight:800}
+.cardinv .inventory-quantity-large b{font-size:.75rem;letter-spacing:-.02em}
+.cardinv .inventory-group-quantity{display:flex;align-items:center;justify-content:flex-end;gap:7px;color:#143c54}
+.cardinv .cardinv-browse-group>summary:has(.inventory-group-quantity){grid-template-columns:minmax(0,1fr) auto}
+.cardinv .cardinv-browse-group[open]>summary .inventory-group-quantity .inventory-card-arrow{transform:rotate(225deg)}
+@media(max-width:360px){.cardinv .inventory-quantity-badge{min-width:30px;height:30px;min-height:30px;padding:0 3px}.cardinv .inventory-quantity-badge b{font-size:.96rem}.cardinv .inventory-quantity-large b{font-size:.69rem}}
+/* Direct inventory intake: bounded grouped review and persistent bottom actions. */
+.csv-workspace{padding-bottom:1rem}.csv-workspace .csv-actions{position:sticky;bottom:0;z-index:3;display:grid;gap:.35rem;padding:.55rem;background:#edf5f8;border-top:1px solid #b6cbd5;box-shadow:0 -2px 8px #173e5020}.csv-workspace .csv-actions button:last-child{background:#173e50;color:white}.csv-workspace .csv-taps{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}.csv-workspace .csv-taps button{min-width:2.8rem;min-height:2.6rem;flex:0 1 auto}.csv-group summary{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;overflow-wrap:anywhere}.csv-group summary span:first-child{flex:1;min-width:0}.csv-group small{display:block}.csv-qty{font-weight:700;background:#173e50;color:white;border-radius:.35rem;padding:.25rem .5rem}.csv-variant{padding:.55rem;border:1px solid #c6d6df;border-radius:.5rem;margin:.45rem 0;overflow-wrap:anywhere}.csv-variant [data-grade="NM"]{background:#b9e5c8}.csv-variant [data-grade="LP"]{background:#ffe8a1}.csv-variant [data-grade="MP"]{background:#ffcea0}.csv-variant [data-grade="HP"]{background:#f1b0b0}.csv-variant [data-grade="D"]{background:#b6d5fa}.csv-unresolved{color:#a92525;font-weight:700}.csv-check{display:flex;align-items:center;gap:.5rem;padding:.4rem 0}.csv-check input{flex:none;width:1.3rem;height:1.3rem}.csv-workspace input,.csv-workspace select{max-width:100%;min-width:0}.csv-workspace .cardinv-line{overflow-wrap:anywhere}
+/* Profit cards keep a dark navy face. Scope ink and the help control to that
+   face so light-theme panel text and generic line-button styles cannot hide it. */
+.cardinv .cardinv-order .cardinv-line > strong{color:#f4f8fb;overflow-wrap:anywhere}
+.cardinv .cardinv-order .cardinv-line > small{color:#d5e3ec}
+.cardinv .cardinv-order .cardinv-line .cardinv-help-trigger{color:#153b4e;background:transparent;border:0;padding:1px 0 0;box-shadow:none}
+.cardinv .cardinv-help-trigger > span{color:#153b4e;background:#ffe7a3}
+/* Compact financial status and source rows, shared by list and lot detail. */
+.cardinv-lot-finance{grid-column:1/-1;min-width:0;display:grid;gap:8px}
+.cardinv-finance-progress{display:grid;gap:5px;color:#385c71;font-variant-numeric:tabular-nums}
+.cardinv-finance-progress progress{height:7px;width:100%;accent-color:#15705f;border:0}
+.cardinv-finance-rows{display:grid;gap:4px;padding:7px 2px;font-size:.76rem}
+.cardinv-finance-rows>div{display:flex;justify-content:space-between;gap:8px;min-width:0;overflow-wrap:anywhere}
+.cardinv-finance-rows strong{text-align:right;font-variant-numeric:tabular-nums}
+.cardinv-sale-detail{border-top:1px solid #dce7ed;padding:6px 0;min-width:0}
+.cardinv-sale-detail>summary{cursor:pointer;overflow-wrap:anywhere;font-size:.78rem;font-weight:650}
+.cardinv .inventory-card-profit{font-size:.72rem;font-weight:650;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.cardinv-finance-status{font-weight:650}
+.cardinv .inventory-card-profit.cardinv-negative{color:#a64531}
+.cardinv-browse-group>summary>.cardinv-lot-finance{grid-column:1/-1}
+
+.cardinv-lot-fact{font-size:.8rem;color:#385c71;margin:3px 0;overflow-wrap:anywhere}
+
+/* Inventory financial basis: explicit cohort headers; never mix unit and totals. */
+.cardinv .inventory-face-financials{grid-column:1/-1;display:grid;gap:4px;min-width:0;margin-top:3px}
+.cardinv .inventory-face-financials:empty{display:none}
+.cardinv .inventory-face-cohort{display:grid;gap:4px;background:#f5f8fcee;color:#18384b;border:1px solid #c7d6df;border-radius:7px;padding:6px 8px;min-width:0}
+.cardinv .inventory-cohort-heading,.cardinv .inventory-finance-heading{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0;font-size:.78rem;color:#23485c}
+.cardinv .inventory-cohort-heading small,.cardinv .inventory-finance-heading small{font-size:.66rem;font-weight:650;color:#526c7a}
+.cardinv .inventory-face-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.cardinv .inventory-face-metric{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cardinv .inventory-face-metric small{font-size:.61rem;color:#496573;line-height:1.15}
+.cardinv .inventory-face-metric strong{font-size:.78rem;font-weight:780;line-height:1.15}
+.cardinv .inventory-face-pending{font-size:.68rem;padding:2px 4px;color:inherit}
+.cardinv .inventory-finance-basis{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:7px 0}
+.cardinv .inventory-finance-basis button{min-height:40px}
+.cardinv .inventory-finance-cohort{display:grid;gap:7px;padding:9px;border:1px solid #cbdce5;background:#fff;border-radius:9px;min-width:0}
+.cardinv .inventory-finance-grid,.cardinv .inventory-lot-ratios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.cardinv .inventory-lot-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.cardinv .inventory-finance-tile{display:grid;align-content:start;gap:3px;padding:7px;border-radius:7px;background:#edf4f7;min-width:0;color:#183e54;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cardinv .inventory-finance-tile small{font-size:.68rem;line-height:1.2;color:#4a6574;font-weight:600}
+.cardinv .inventory-finance-tile strong{font-size:1rem;line-height:1.15;color:inherit}
+.cardinv .inventory-finance-tile.cardinv-negative strong{color:#a64531}
+.cardinv .inventory-tile-status{font-size:.62rem!important;color:#536c7e}
+.cardinv .inventory-lot-recovery{display:grid;gap:5px;padding:5px 0}
+.cardinv .inventory-lot-recovery progress{height:8px;width:100%;accent-color:#15705f}
+@media(max-width:360px){.cardinv .inventory-face-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.cardinv .inventory-finance-tile{padding:6px}.cardinv .inventory-finance-tile strong{font-size:.9rem}}
+
+.cardinv .inventory-face-metric.cardinv-negative strong{color:#a64531}
+
+/* Phase One owner review: slim lot overview, expandable secondary measures. */
+.cardinv .inventory-lot-compact{gap:6px;padding-top:2px}
+.cardinv .inventory-lot-countline{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:.72rem;color:#526c7a;font-variant-numeric:tabular-nums}
+.cardinv .inventory-lot-countline b{font-size:.86rem;color:#183e54}
+.cardinv .inventory-lot-key-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 9px}
+.cardinv .inventory-lot-key-values .inventory-finance-tile{padding:3px 0;background:none;border-radius:0;gap:1px}
+.cardinv .inventory-lot-key-values .inventory-finance-tile strong{font-size:1.02rem}
+.cardinv .inventory-lot-key-values .inventory-finance-tile small{font-size:.68rem}
+.cardinv .inventory-lot-status{font-size:.68rem;color:#536c7e;line-height:1.2}
+.cardinv .inventory-lot-more{border:1px solid #d5e2e9;border-radius:8px;background:#f5f9fb;padding:5px 8px;margin:2px 0}
+.cardinv .inventory-lot-more>summary{display:flex;align-items:center;justify-content:space-between;min-height:32px;font-size:.79rem;font-weight:700;color:#23485c;list-style:none;cursor:pointer}
+.cardinv .inventory-lot-more>summary::-webkit-details-marker,.cardinv .inventory-term-info>summary::-webkit-details-marker{display:none}
+.cardinv .inventory-lot-more[open]>.inventory-finance-grid{margin-top:6px}
+.cardinv .inventory-info-label{display:flex;align-items:center;gap:4px;min-width:0}
+.cardinv .inventory-term-info{display:inline-block;position:relative;flex:none}
+.cardinv .inventory-term-info>summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#235872;background:#dbe9f1;font-size:1rem;line-height:1}
+.cardinv .inventory-term-info[open]>small{position:absolute;right:0;top:30px;width:145px;max-width:40vw;padding:8px;background:#fff;color:#183e54;border:1px solid #b9cedb;border-radius:7px;box-shadow:0 2px 8px #0003;z-index:5;font-size:.72rem;line-height:1.25}
+.cardinv .inventory-face-stock{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px}
+.cardinv .inventory-face-stock .inventory-cohort-heading{flex:1;gap:4px}
+.cardinv .inventory-face-stock .inventory-face-metric{display:flex;align-items:center;gap:4px;flex:none}
+.cardinv .inventory-face-stock .inventory-face-metric>small:first-child{display:none}
+.cardinv .inventory-face-financials{gap:3px;margin-top:1px}
+.cardinv .inventory-face-cohort:not(.inventory-face-stock){padding:5px 7px;gap:3px}
+@media(max-width:360px){.cardinv .inventory-lot-countline{font-size:.66rem}.cardinv .inventory-face-stock .inventory-cohort-heading small{font-size:.61rem}}
+
+/* Keep the collapsed sold block to one row at ordinary phone widths. */
+@media(min-width:341px){.cardinv .inventory-face-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Read-only financial drill-downs; preserve the compact accepted layout. */
+.cardinv .inventory-calculation-trigger,.cardinv .inventory-calculation-value{font:inherit;color:inherit;text-align:inherit;border:0;cursor:pointer;min-width:0}
+.cardinv .inventory-calculation-trigger.inventory-face-metric,.cardinv .inventory-calculation-value{background:transparent;padding:0}
+.cardinv .inventory-calculation-trigger strong,.cardinv .inventory-calculation-value{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+.cardinv .inventory-calculation-trigger:focus-visible,.cardinv .inventory-calculation-value:focus-visible{outline:2px solid #ba8d26;outline-offset:2px}
+.inventory-calculation-dialog{width:min(420px,calc(100vw - 24px));max-height:80dvh;padding:15px}
+.inventory-calculation-result{font-size:1.65rem;display:block;margin:10px 0;color:#183e54}
+.inventory-calculation-rows{margin:8px 0;display:grid;gap:0}
+.inventory-calculation-rows>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid #e0e9ee;font-size:.85rem;overflow-wrap:anywhere}
+.inventory-calculation-rows dt{color:#496573}.inventory-calculation-rows dd{margin:0;text-align:right;font-weight:650}
+.inventory-calculation-part{border:1px solid #d6e2ea;border-radius:8px;margin:6px 0;padding:8px;background:#f6fafc;overflow-wrap:anywhere}
+.inventory-calculation-part summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-size:.83rem}.inventory-calculation-part summary strong{flex-shrink:0}
+.inventory-calculation-dialog h3{font-size:.9rem;margin:12px 0 4px}
+
+
+/* Profitability review: readable order identifiers and useful actions. */
+.cardinv-review {
+  min-width: 0;
+}
+.cardinv-review-list {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.cardinv-review-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  background: #fff;
+  color: #17364c;
+  border: 1px solid #bcd0dc;
+  border-radius: 12px;
+}
+.cardinv-review-row h3 {
+  margin: 0;
+  color: #143b54;
+  font-size: 1rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.cardinv-review-row p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.cardinv-review-reason {
+  font-weight: 600;
+  color: #17364c;
+}
+.cardinv-review-meta {
+  color: #466278;
+  font-size: .9rem;
+}
+.cardinv-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cardinv-review-actions .cardinv-button {
+  flex: 1 1 130px;
+  min-width: 0;
+  white-space: normal;
+}
+
+/* Explicit independent information and numerical drill-down controls. */
+.cardinv .cardinv-help-trigger>span{background:#f6cf68;color:#153b4e;font:italic 800 1rem/1 Georgia,serif}
+.cardinv-metric-head{flex-wrap:wrap;align-items:center;gap:4px}
+.cardinv-metric-head>span{flex:1 1 65%;min-width:0;overflow-wrap:anywhere}
+.cardinv-metric-head>.cardinv-help-trigger{flex:0 0 40px;width:40px;height:40px;place-items:center;padding:0}
+.cardinv-metric-head>small{flex-basis:100%;line-height:1.3}
+.cardinv-order-identity{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.cardinv-order-identity>small,.cardinv-order-alternate{font-size:.79em;font-weight:400;text-decoration:underline;line-height:1.3;color:inherit}
+.cardinv-order>summary .cardinv-order-identity{min-width:0;flex:1 1 48%}
+.inventory-calculation-part summary .cardinv-order-identity{min-width:0;flex:1 1 auto}
+
+/* Shared on-demand explanations: independent of numerical source drill-downs. */
+.cardinv .inventory-info-label{display:flex;justify-content:space-between;gap:3px;min-width:0;align-items:center}
+.cardinv .inventory-info-label>small{flex:1 1 auto;overflow-wrap:anywhere;min-width:0}
+.cardinv .inventory-metric-help{display:grid;place-items:center;flex:0 0 32px;width:32px;height:36px;padding:0;border:0;background:none;box-shadow:none}
+.cardinv .inventory-metric-help>span{width:21px;height:21px;display:grid;place-items:center}
+.cardinv .inventory-face-metric .inventory-calculation-value,.cardinv .inventory-finance-tile .inventory-calculation-value{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.cardinv .inventory-lot-compact .inventory-metric-help,.cardinv .inventory-face-metric .inventory-metric-help{height:22px;width:23px;flex-basis:23px;position:relative}
+.cardinv .inventory-lot-compact .inventory-metric-help::after,.cardinv .inventory-face-metric .inventory-metric-help::after{content:'';position:absolute;inset:-4px -2px}
+.cardinv .inventory-lot-compact .inventory-metric-help>span,.cardinv .inventory-face-metric .inventory-metric-help>span{width:19px;height:19px;font-size:.82rem}
+.cardinv .inventory-face-stock .inventory-info-label>small{display:none}
+.cardinv .inventory-lot-recovery .inventory-finance-heading>strong:first-child{display:flex;align-items:center;gap:4px}
+
+/* Compact financial card: one sold panel, one on-hand line, one calculation.
+   Controls belong to the card, not to the surrounding disclosure. */
+.cardinv .inventory-compact-card-finance{gap:5px;min-width:0;text-align:left;color:#18384b}
+.cardinv .inventory-card-sale{padding:7px 8px!important;gap:5px!important;min-width:0}
+.cardinv .inventory-card-section-title{font-size:.85rem;color:#23485c}
+.cardinv .inventory-card-mode{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#dce7ef;border-radius:7px;padding:2px;min-width:0}
+.cardinv .inventory-card-mode button{min-height:32px;padding:4px 5px;font-size:.71rem;font-weight:650;line-height:1.15;color:#28485b;background:none;border:0;border-radius:5px;white-space:normal;overflow-wrap:normal;cursor:pointer;min-width:0}
+.cardinv .inventory-card-mode button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #20394c33;color:#143e55}
+.cardinv .inventory-card-keyvalues{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+.cardinv .inventory-card-key{display:grid;gap:2px;min-width:0;font-variant-numeric:tabular-nums;align-content:start}
+.cardinv .inventory-card-key-label{display:flex;align-items:center;gap:3px;flex-wrap:wrap;font-size:.72rem;font-weight:650;color:#405f72}
+.cardinv .inventory-card-key>strong{font-size:1.06rem;line-height:1.18;overflow-wrap:normal;color:inherit}
+.cardinv .inventory-card-key>small,.cardinv .inventory-card-limitation,.cardinv .inventory-card-calculation>small{font-size:.68rem;color:#4f6574;line-height:1.25}
+.cardinv .inventory-card-positive{color:#176746!important}.cardinv .inventory-card-loss{color:#a43a2d!important}
+.cardinv .inventory-card-show-calculation,.cardinv .inventory-card-source-link{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;background:transparent;border:0;border-top:1px solid #cbd9e2;color:#234d68;font-size:.76rem;font-weight:700;min-height:32px;padding:4px 0;cursor:pointer;text-align:left}
+.cardinv .inventory-card-calculation{display:grid;gap:6px;min-width:0}
+.cardinv .inventory-card-equation{display:grid;gap:4px;min-width:0;font-size:.75rem;color:#26495e}
+.cardinv .inventory-card-equation>div{display:flex;justify-content:space-between;align-items:center;gap:7px;min-width:0;flex-wrap:wrap}
+.cardinv .inventory-card-equation>div>span{display:flex;align-items:center;gap:3px;flex-wrap:wrap;min-width:0}
+.cardinv .inventory-card-equation>div>strong{font-variant-numeric:tabular-nums;white-space:normal;text-align:right;overflow-wrap:normal;margin-left:auto}
+.cardinv .inventory-card-equation-result{border-top:1px solid #c6d6df;padding-top:5px;font-size:.85rem;font-weight:700}
+.cardinv .inventory-card-stock{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;font-size:.73rem;padding:5px 7px;color:#24485d}
+.cardinv .inventory-card-stock>span{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-left:auto;font-variant-numeric:tabular-nums}
+.cardinv .inventory-global-basis>small{color:#456477;font-size:.75rem;font-weight:700}
+.cardinv .inventory-global-basis .inventory-finance-basis{margin:3px 0 7px}
+.cardinv .inventory-card-key-label .inventory-metric-help,.cardinv .inventory-card-equation .inventory-metric-help,.cardinv .inventory-card-stock .inventory-metric-help{width:23px;height:23px;flex-basis:23px}
+.cardinv .inventory-card-key-label .inventory-metric-help>span,.cardinv .inventory-card-equation .inventory-metric-help>span,.cardinv .inventory-card-stock .inventory-metric-help>span{width:18px;height:18px;font-size:.75rem}
+
+/* Inventory task menus: descriptive destinations with the same treatment as Ledger. */
+.cardinv-button.cardinv-task-tile{gap:.9rem;min-height:65px;text-align:start;padding:.7rem .9rem}
+.cardinv-task-tile>div{display:grid;gap:.22rem;min-width:0;overflow-wrap:anywhere}
+.cardinv-task-tile>div strong{color:#15374c;font-weight:750}
+.cardinv-task-tile>div small{color:#506b7a;font-size:.82rem;line-height:1.4;font-weight:500}
+.cardinv-button.cardinv-task-tile>span{display:grid;place-items:center;flex:0 0 1.6rem;width:1.6rem;height:1.6rem;border-radius:50%;background:#eaf4f9;color:#205a76}
+.cardinv-maintenance p{font-size:.88rem}
+.cardinv .cardinv-back{min-height:44px}
+.cardinv-line .cardinv-button{overflow-wrap:anywhere}
+
+.csv-workspace .csv-taps [aria-pressed="true"]{background:#edf6fa;color:#16465d;border-color:#6093ab;font-weight:800}
+.csv-workspace .csv-taps button{min-height:44px}
+
+.cardinv-disclosure>summary{display:list-item;cursor:pointer;min-height:44px;align-content:center;font-weight:750;color:#163a54;overflow-wrap:anywhere}
+.cardinv-disclosure p{font-size:.86rem;line-height:1.45;margin:.2rem 0 .5rem;overflow-wrap:anywhere}
+.cardinv-disclosure>.cardinv-action-grid .cardinv-button{min-width:0;overflow-wrap:anywhere}
+
+/* Stock browsing and intake: prioritise the card and purchase-lot workflows. */
+.cardinv .cardinv-stock-lookup{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}
+.cardinv .cardinv-stock-lookup :is(input,select){min-width:0}
+.cardinv .cardinv-browse-primary-modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cardinv .cardinv-browse-primary-modes button{font-size:.92rem!important;overflow-wrap:anywhere}
+.cardinv-browse-options{display:grid;gap:7px;min-width:0}
+.cardinv-browse-options details>summary{gap:8px;list-style:none}
+.cardinv-browse-options details>summary::-webkit-details-marker{display:none}
+.cardinv-browse-view-options [data-current-view]{margin-left:auto;color:#486879;min-width:0;overflow-wrap:anywhere}
+.cardinv-browse-view-options .cardinv-browse-default{margin:10px 0 0}
+.cardinv-browse-view-options .cardinv-browse-filtergrid{grid-template-columns:minmax(0,1fr)}
+.cardinv-stock-results{display:grid;min-width:0;gap:7px}
+.cardinv-stock-results .cardinv-result-count{margin:0}
+.cardinv-stock-results .inventory-global-basis{padding:6px 10px;border-inline-start:3px solid #c5dae5}
+.cardinv-intake-group{display:grid;gap:7px;padding:14px;margin-block:0 10px;background:#fff;border:1px solid #c7dbe6;border-radius:14px;min-width:0}
+.cardinv-intake-group>h2,.cardinv-intake-group>h3,.cardinv-intake-group>p{margin:0}
+.cardinv-intake-group>h3{color:#345b70}
+.cardinv-intake-draft-actions{display:flex;flex-wrap:wrap;gap:8px}
+.cardinv-lot-cards{display:grid;gap:8px;min-width:0}
+.cardinv-lot-cards h2{margin:0}
+.cardinv-lot-cards input{min-width:0;width:100%}
+.cardinv-lot-cards [data-lot-card-search-status]:empty{display:none}
+.cardinv-lot-facts summary{min-height:44px;padding:9px 0;box-sizing:border-box;cursor:pointer;font-weight:750}
+.cardinv-lot-management{display:grid;gap:8px}
+@media(max-width:345px){.cardinv .cardinv-stock-lookup{grid-template-columns:minmax(0,1fr)}}
+
+/* Thumb-sized choices and wrapping stock controls at phone widths. */
+@media (max-width:540px){
+ .cardinv .cardinv-browse-primary-modes button,
+ .cardinv .inventory-finance-basis button,
+ .cardinv .inventory-card-mode button{min-height:44px;height:auto;white-space:normal;overflow-wrap:anywhere}
+ .cardinv .cardinv-browse-filtergrid label,
+ .cardinv .cardinv-browse-filtergrid select{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .cardinv .cardinv-browse-options details>summary{flex-wrap:wrap;align-items:center}
+ .cardinv .cardinv-lot-management .cardinv-button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+}
+
+/* A shipping save failure must never look like an ordinary help paragraph. */
+.cardinv-shipping-feedback{display:grid;gap:.35rem;margin:0;padding:.85rem 1rem;
+ border:1px solid #a82f3e;border-inline-start:5px solid #a82f3e;border-radius:10px;
+ background:#fff0f1;color:#681c27;line-height:1.42;overflow-wrap:anywhere}
+.cardinv-shipping-feedback[hidden]{display:none}
+.cardinv-shipping-feedback strong{font-weight:800;color:inherit}
+.cardinv-shipping-feedback p{margin:0;color:inherit}
+.cardinv-shipping-feedback[data-tone="warning"]{background:#fff6df;color:#533811;border-color:#a47221}
+.cardinv-shipping-feedback:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* Profitability disclosures follow the light Inventory panels, closed and open. */
+.cardinv .cardinv-line.cardinv-disclosure{
+ background:#fff;color:#153448;border-color:#bcd0dc;border-radius:15px;
+ box-shadow:0 4px 16px #09354a14;
+}
+.cardinv .cardinv-disclosure>summary{color:#153448}
+.cardinv .cardinv-disclosure>summary:focus-visible{outline:2px solid #286080;outline-offset:3px;border-radius:5px}
+.cardinv .cardinv-disclosure .cardinv-action-grid>.cardinv-button:not(.cardinv-primary):not(.cardinv-danger){
+ background:#e6f0f5;color:#16425d;border-color:#a8c4d2;
+}
+.cardinv .cardinv-method-row{flex-wrap:wrap}
+.cardinv .cardinv-method-row>div{flex:1 1 145px;overflow-wrap:anywhere}
+.cardinv [data-shipping-method-add] [role=alert]:empty{display:none}
+
+.cardinv .inventory-card-tag--etched{min-inline-size:1.65em;justify-content:center;line-height:1}
+
+/* Inline receipt review, scoped to the inventory finalization screen. */
+.csv-purchase-review .cardinv-line{margin:0;min-width:0}
+.csv-purchase-review .csv-purchase-receipt{border-inline-start:.25rem solid currentColor}
+.csv-purchase-review fieldset{min-width:0;margin:.65rem 0;border:0;padding:0}
+.csv-purchase-review legend{padding:0;font-weight:700;margin-block:.45rem}
+.csv-purchase-review [hidden]{display:none!important}
+.csv-purchase-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.45rem;margin-block:.45rem .7rem}
+.csv-purchase-choice{display:flex;gap:.45rem;align-items:flex-start;min-height:44px;border:1px solid currentColor;border-radius:.7rem;padding:.55rem;cursor:pointer}
+.csv-purchase-choice:has(input:checked){outline:2px solid currentColor;outline-offset:-2px;background:color-mix(in srgb,currentColor 9%,transparent)}
+.csv-purchase-choice:focus-within{outline:2px dashed currentColor;outline-offset:2px}
+.csv-purchase-choice input{flex:none;margin:.15rem 0 0;accent-color:currentColor}
+.csv-purchase-choice small{display:block;margin-top:.2rem}
+.csv-payment-totals{margin:.65rem 0 0;padding:.5rem;border-block:1px solid currentColor}
+.csv-payment-totals:empty{display:none}
+.csv-payment-totals div{display:flex;justify-content:space-between;gap:.6rem;padding:.3rem .1rem}
+.csv-payment-totals dd{margin:0;max-width:62%;text-align:end;font-weight:650;font-variant-numeric:tabular-nums}
+.csv-review-actions .cardinv-button{min-height:44px}
+
+/* Karlov Manor artwork confirmation, shared with the Pull List. */
+.mkm-variant-dialog{max-inline-size:min(35rem,calc(100vw - 1.5rem))}
+.mkm-variant-choices{display:grid;gap:.55rem;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:.65rem}
+.mkm-variant-option{min-block-size:3rem;display:grid;gap:.25rem;align-content:start;text-align:start;padding:.65rem;
+ border:1px solid currentColor;border-radius:.65rem;color:inherit;background:transparent;overflow-wrap:anywhere}
+.mkm-variant-option strong{font-size:1.05em}.mkm-variant-option span{line-height:1.35}.mkm-variant-option:disabled{opacity:.65}
+@media(max-width:340px){.mkm-variant-choices{grid-template-columns:1fr}}
+
+.mkm-variant-option img{width:100%;max-height:12rem;object-fit:contain}.mkm-variant-option small{opacity:.8}
+
+/* CSV intake only: readable light panels, navy text, gold confirmation action.
+   Keep other inventory screens and all condition/finish decisions unchanged. */
+.cardinv.csv-workspace{color:#17374a;gap:12px}
+.cardinv.csv-workspace .cardinv-line,.cardinv.csv-workspace .cardinv-form{
+ background:#fff;color:#17374a;border:1px solid #bcd0dc;border-radius:14px;padding:13px;
+ box-shadow:0 3px 12px #0b2d4010;gap:10px
+}
+.cardinv.csv-workspace .cardinv-line .cardinv-form{border:0;box-shadow:none;padding:4px 0}
+.cardinv.csv-workspace .cardinv-line :is(p,strong,summary,small,label),.cardinv.csv-workspace .cardinv-form :is(h2,p,label,legend){color:#17374a}
+.cardinv.csv-workspace .cardinv-line small{color:#466477}
+.cardinv.csv-workspace .cardinv-line p{margin:0;line-height:1.45}
+.cardinv.csv-workspace .cardinv-field{gap:5px;color:#17374a}
+.cardinv.csv-workspace .cardinv-field :is(input,select,textarea){background:#fff;color:#17374a;border-color:#91adbd}
+.cardinv.csv-workspace .csv-overview{gap:10px}
+.csv-summary-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cardinv.csv-workspace .csv-summary-title h2{margin:0;color:#17374a;font-size:1.1rem}
+.csv-status-badge{font-size:.78rem;font-weight:750;border-radius:999px;padding:5px 9px}
+.csv-status-badge.needs-review{background:#fff0d1;color:#76430b}
+.csv-status-badge.is-ready{background:#e2f5e9;color:#17583b}
+.csv-summary-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.csv-summary-metrics>div{display:grid;gap:2px;padding:8px;background:#edf4f8;border-radius:9px;text-align:center}
+.cardinv.csv-workspace .csv-summary-metrics strong{font-size:1.27rem;line-height:1.2;color:#17374a}
+.csv-summary-metrics span{font-size:.75rem;color:#39596a;font-weight:650}
+.csv-issue-panel{display:grid;gap:8px;background:#fff6e3;border:1px solid #d1a250;border-left:4px solid #b17a20;border-radius:10px;padding:10px}
+.cardinv.csv-workspace .csv-issue-panel strong,.cardinv.csv-workspace .csv-issue-panel p{color:#674009}
+.csv-issue-panel ul{margin:0;padding-left:20px;font-size:.87rem;line-height:1.5;color:#674009}
+.cardinv.csv-workspace .csv-issue-panel button[data-csv-action="reported-attributes"]{width:100%;min-height:44px;color:#182a34;background:linear-gradient(135deg,#ffe69b,#efc45a);border:1px solid #b78b35;font-weight:800;padding:10px}
+.cardinv.csv-workspace .csv-ready{background:#e4f6eb;color:#17583b;border-radius:9px;padding:9px}
+.cardinv.csv-workspace .csv-commit-note{font-size:.85rem;font-weight:700;color:#17374a}
+.cardinv.csv-workspace .csv-cost-note{font-size:.83rem;color:#476477}
+.cardinv.csv-workspace .csv-group summary{cursor:pointer;min-height:44px}
+.cardinv.csv-workspace .csv-group summary .csv-qty{color:#fff}
+.cardinv.csv-workspace .csv-variant{background:#f4f8fa;color:#17374a;border-color:#bcd0dc}
+.cardinv.csv-workspace .csv-unresolved,.cardinv.csv-workspace .cardinv-line .csv-unresolved{color:#912536;font-weight:750}
+.cardinv.csv-workspace .cardinv-line .cardinv-button:not([data-csv-action="reported-attributes"]){background:#e6f0f5;color:#17374a;border:1px solid #a8c4d2;min-height:44px}
+.cardinv.csv-workspace .csv-variant .csv-taps [aria-pressed="true"]{background:#15374c;color:white;border-color:#15374c;box-shadow:inset 0 0 0 2px #f4cc6b}
+.cardinv.csv-workspace .csv-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;border-radius:10px;bottom:0}
+.cardinv.csv-workspace .csv-actions button{font-size:.85rem;padding:8px 6px;min-height:44px}
+.cardinv.csv-workspace .csv-actions button:last-child{grid-column:1/-1;background:#efc45a;color:#17374a;border-color:#b78b35}
+.cardinv.csv-workspace .cardinv-header button[data-csv-action="back"]{justify-self:start;width:auto;min-height:44px;padding:8px 13px;margin:0}
+.cardinv.csv-workspace .cardinv-header{gap:8px}
+.cardinv.csv-workspace .csv-issue-panel p{font-size:.9rem}
+
+/* Inventory import only: readable surfaces, explicit status tones and clear enabled/pressed states. */
+.cardinv.csv-workspace .csv-notice{padding:12px 13px;border-radius:11px;border:1px solid #7da4b0;background:#e8f4f1;color:#163e34;display:grid;gap:4px;line-height:1.4;scroll-margin-top:10px}
+.cardinv.csv-workspace .csv-notice strong{font-size:.9rem;color:inherit}
+.cardinv.csv-workspace .csv-notice p{margin:0;font-size:.9rem;color:inherit}
+.cardinv.csv-workspace .csv-notice--error{background:#fff1f1;color:#782034;border-color:#b86170}
+.cardinv.csv-workspace .csv-notice:focus{outline:2px solid #b86170;outline-offset:2px}
+.cardinv.csv-workspace .cardinv-form h2,.cardinv.csv-workspace .cardinv-line h2{font-size:1.08rem;line-height:1.3;margin:0;color:#17374a}
+.cardinv.csv-workspace .cardinv-form .cardinv-field>span,.cardinv.csv-workspace .cardinv-form label{color:#17374a}
+.cardinv.csv-workspace .csv-field-help{font-size:.83rem;font-weight:500;color:#3e5c6c;line-height:1.45;margin:0}
+.cardinv.csv-workspace .csv-currency-panel{border:1px solid #adc8d6;background:#edf6fa;padding:10px;border-radius:10px}
+.cardinv.csv-workspace .csv-currency-panel .csv-check{align-items:flex-start;font-weight:650;line-height:1.4;padding:0 0 5px}
+.cardinv.csv-workspace .csv-check{min-height:44px;line-height:1.4;align-items:center}
+.cardinv.csv-workspace .csv-check input,.cardinv.csv-workspace .csv-purchase-choice input{accent-color:#174762}
+.cardinv.csv-workspace .csv-purchase-choices{display:grid;grid-template-columns:1fr;gap:7px}
+.cardinv.csv-workspace .csv-purchase-choice{background:#f3f8fa;border-color:#9bb6c5;color:#17374a;padding:10px;align-items:flex-start;min-height:52px}
+.cardinv.csv-workspace .csv-purchase-choice strong{font-size:.93rem}
+.cardinv.csv-workspace .csv-purchase-choice small{color:#405c6b;line-height:1.4;font-size:.81rem}
+.cardinv.csv-workspace .csv-purchase-choice:has(input:checked){background:#e5f2e9;border-color:#327b58;outline:2px solid #327b58;outline-offset:-2px}
+.cardinv.csv-workspace .csv-purchase-choice:focus-within{outline:2px solid #174762;outline-offset:1px}
+.cardinv.csv-workspace .csv-purchase-review .cardinv-line{gap:10px;box-shadow:none}
+.cardinv.csv-workspace .csv-purchase-review [data-payment-fields],.cardinv.csv-workspace .csv-purchase-review [data-split-fields]{display:grid;gap:10px;margin-top:9px}
+.cardinv.csv-workspace .csv-purchase-review .csv-review-actions{position:static}
+.cardinv.csv-workspace .csv-review-actions button[type="submit"]{grid-column:1/-1;background:#efc45a;color:#17374a;border-color:#b78b35}
+.cardinv.csv-workspace .csv-review-actions button[data-csv-action="cancel"]{grid-column:auto;background:#e6f0f5;color:#17374a;border-color:#a8c4d2}
+.cardinv.csv-workspace .cardinv-button:disabled{opacity:1;background:#e2e8ea!important;border-color:#c1ccd2!important;color:#52656f!important;cursor:default}
+.cardinv.csv-workspace .csv-variant .csv-taps [aria-pressed="true"]{background:#15374c;color:#fff;border-color:#15374c}
+.cardinv.csv-workspace .cardinv-field input[type=file]{font-size:.88rem;max-width:100%;padding:7px}
+.cardinv.csv-workspace .cardinv-field input[type=file]::file-selector-button{margin:0 8px 0 0;padding:8px;background:#e5f0f6;color:#17374a;border:1px solid #9bb6c5;border-radius:7px;font-weight:650}
+.cardinv.csv-workspace .csv-payment-totals{background:#edf6fa;padding:8px;border:1px solid #adc8d6;border-radius:9px}
