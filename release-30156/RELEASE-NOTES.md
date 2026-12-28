@@ -1,0 +1,1 @@
+Improved the inventory CSV intake screen with readable contrast, compact navigation, explicit issue counts, reported condition and finish values, and the existing confirmation action at the top. Clarified that market prices are not purchase costs. No changes to condition defaults, parsing, financial rules, or inventory commitment.
