@@ -1,0 +1,91 @@
+name: Publish verified Yellow Hat 3.0.156
+on:
+  push:
+    branches: [release/yellow-hat-3.0.156]
+    paths: [.github/workflows/publish-30156.yml]
+concurrency:
+  group: yellow-hat-release
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APK: Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.156.apk
+      SIGNED_SHA: fe4742f8253f681e167318c7bf88e5dc54385b150fba76feb3e4626ea535fb78
+      UNSIGNED_SHA: c8366c7d98066724f7c04dd2c2bc1701d0a6ea0a0cd29cc6f42495b7be3a6448
+      PREVIOUS_SHA: 114bbf671862b3dcc1d4a33acad2ae4a43489bb4f170390c9897e35d5357ec1c
+      CERT: 48bf93b7f86d0b5bedf021f20dd189d35216707c8b65ee894150e573a97691a4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct the two verified APKs and validate signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          prior="Yellow_Hat_Resale_Inventory_and_Taxes_v3.0.155.apk"
+          gh release download v3.0.155 --repo "$GITHUB_REPOSITORY" --pattern "$prior"
+          mkdir -p staging
+          cat release-30156/unsigned-part-* | base64 -d > staging/unsigned.zst
+          cat release-30156/signed-part-* | base64 -d > staging/signed.zst
+          echo "114bbf671862b3dcc1d4a33acad2ae4a43489bb4f170390c9897e35d5357ec1c  $prior" | sha256sum -c -
+          echo "82fad2d2ef12bd2e5a097bf2c021a898d2879a4f5bdae6e84e7a691e52f23cf6  staging/unsigned.zst" | sha256sum -c -
+          echo "d76383796884e56f00471beff4ef70ade90a2bad0f9efbd5ec6f627a473ec99d  staging/signed.zst" | sha256sum -c -
+          zstd -q -d --patch-from="$prior" staging/unsigned.zst -o unsigned.apk
+          zstd -q -d --patch-from="$prior" staging/signed.zst -o "$APK"
+          echo "$UNSIGNED_SHA  unsigned.apk" | sha256sum -c -
+          echo "$SIGNED_SHA  $APK" | tee SHA256SUMS | sha256sum -c -
+          tool="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          test -x "$tool"
+          "$tool" verify --print-certs "$APK" | tee signer.txt
+          grep -F "certificate SHA-256 digest: $CERT" signer.txt
+          "$(dirname "$tool")/aapt" dump badging "$APK" > package.txt
+          grep -F "name='com.yellowhatresale.taxes' versionCode='267' versionName='3.0.156'" package.txt
+          python3 release-30156/verify_signing_roundtrip.py unsigned.apk "$APK" "$APK"
+          python3 - "$prior" unsigned.apk <<'PY'
+          import sys, zipfile, re
+          from pathlib import Path
+          sig=re.compile(r"META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC)|SIG-[^/]+)",re.I)
+          def payload(p):
+              with zipfile.ZipFile(p) as z:
+                  assert z.testzip() is None
+                  return {n:z.read(n) for n in z.namelist() if not sig.fullmatch(n)}
+          a,b=map(payload,sys.argv[1:])
+          assert a.keys()==b.keys()
+          changed={k for k in a if a[k]!=b[k]}
+          expected={'AndroidManifest.xml','assets/www/src/app/inventory/card-list-editor-view.js','assets/www/src/app/inventory/card-list-import-workspace.js','assets/www/src/ui/styles/card-inventory.css','assets/www/src/config/app-metadata.js'}
+          assert changed==expected,changed
+          for k in expected-{'AndroidManifest.xml'}:
+              assert b[k]==Path('release-30156/overlay',k.removeprefix('assets/www/')).read_bytes()
+          print('Exact allowed changes verified')
+          PY
+      - name: Publish only after exact draft download verification, then verify again
+        shell: bash
+        run: |
+          set -euo pipefail
+          prior="$(gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .content | base64 -d)"
+          test "$(jq -r .version <<<"$prior")" = "3.0.155"
+          test "$(jq -r .sha256 <<<"$prior")" = "$PREVIOUS_SHA"
+          gh release create v3.0.156 "$APK" SHA256SUMS --draft --target "$GITHUB_SHA" --title "Yellow Hat Resale 3.0.156" --notes-file release-30156/RELEASE-NOTES.md
+          gh release download v3.0.156 --pattern "$APK" --dir draft-download
+          cmp "$APK" "draft-download/$APK"
+          gh release edit v3.0.156 --draft=false --latest
+          gh release download v3.0.156 --pattern "$APK" --dir published-download
+          python3 release-30156/verify_signing_roundtrip.py unsigned.apk "$APK" "published-download/$APK"
+          gh release view v3.0.156 --json tagName,isDraft,url --jq 'select(.isDraft==false)' | tee verified-release.json
+          test -s verified-release.json
+      - name: Point the app updater to the verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          old="$(gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main")"
+          prior_file="$(jq -r '.content' <<<"$old" | base64 -d)"
+          test "$(jq -r '.version' <<<"$prior_file")" = "3.0.155"
+          test "$(jq -r '.sha256' <<<"$prior_file")" = "$PREVIOUS_SHA"
+          jq -n --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/v3.0.156/$APK" --arg sha "$SIGNED_SHA" --arg source "$GITHUB_SHA" --arg now "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" \
+            '{product:"Yellow Hat Resale Inventory and Taxes",version:"3.0.156",versionCode:267,apkUrl:$url,sha256:$sha,sourceSha:$source,publishedAt:$now}' > version.json
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/version.json" -f message="Publish verified Yellow Hat Resale 3.0.156 updater" -f branch=main -f sha="$(jq -r '.sha' <<<"$old")" -f content="$(base64 -w0 version.json)" --jq '.commit.sha'
+          gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=main" --jq .content | base64 -d > published-version.json
+          cmp version.json published-version.json
